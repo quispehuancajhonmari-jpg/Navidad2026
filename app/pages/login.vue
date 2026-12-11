@@ -1,0 +1,219 @@
+<script setup lang="ts">
+import { Gift, LogIn, Snowflake, Sparkles, TreePine } from "@lucide/vue";
+
+definePageMeta({ layout: false });
+useHead({ title: "Iniciar sesión" });
+
+const username = ref("");
+const password = ref("");
+const error = ref("");
+const loading = ref(false);
+
+// Copos de nieve determinísticos para evitar problemas de hidratación en SSR
+const snowflakes = Array.from({ length: 28 }, (_, i) => ({
+  id: i,
+  left: `${(i * 37) % 100}%`,
+  size: `${10 + (i % 4) * 5}px`,
+  duration: `${7 + (i % 6) * 2.2}s`,
+  delay: `${-(i % 7) * 1.4}s`,
+  opacity: 0.35 + (i % 5) * 0.13,
+  char: ["❄", "❅", "❆", "•"][i % 4],
+}));
+
+const fairyLights = [
+  "bg-red-500 shadow-red-500/80",
+  "bg-amber-400 shadow-amber-400/80",
+  "bg-emerald-400 shadow-emerald-400/80",
+  "bg-sky-400 shadow-sky-400/80",
+  "bg-red-500 shadow-red-500/80",
+  "bg-amber-400 shadow-amber-400/80",
+  "bg-emerald-400 shadow-emerald-400/80",
+  "bg-rose-400 shadow-rose-400/80",
+  "bg-amber-400 shadow-amber-400/80",
+];
+
+async function onSubmit() {
+  error.value = "";
+  loading.value = true;
+  try {
+    await login(username.value, password.value);
+    await navigateTo("/");
+  } catch (e: any) {
+    error.value =
+      e?.data?.statusMessage || e?.statusMessage || "No se pudo iniciar sesión";
+  } finally {
+    loading.value = false;
+  }
+}
+</script>
+
+<template>
+  <div
+    class="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#061816] via-[#0c2722] to-[#1d0b10] px-4 py-12"
+  >
+    <!-- Resplandores ambientales navideños -->
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute -top-28 left-1/4 h-80 w-80 rounded-full bg-red-600/20 blur-3xl animate-pulse-slow"
+    />
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute -bottom-28 right-1/4 h-96 w-96 rounded-full bg-emerald-500/15 blur-3xl animate-pulse-slow"
+    />
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute top-1/3 right-10 h-64 w-64 rounded-full bg-amber-400/10 blur-3xl"
+    />
+
+    <!-- Nieve cayendo -->
+    <div
+      aria-hidden="true"
+      class="pointer-events-none fixed inset-0 overflow-hidden"
+    >
+      <span
+        v-for="flake in snowflakes"
+        :key="flake.id"
+        class="snowflake select-none text-white"
+        :style="{
+          left: flake.left,
+          fontSize: flake.size,
+          animationDuration: flake.duration,
+          animationDelay: flake.delay,
+          opacity: flake.opacity,
+        }"
+      >
+        {{ flake.char }}
+      </span>
+    </div>
+
+    <!-- Contenedor principal -->
+    <section class="card-entrance relative z-10 mx-auto w-full max-w-md">
+      <!-- Guirnalda de luces superiores -->
+      <div
+        aria-hidden="true"
+        class="mx-6 -mb-2 flex items-center justify-between px-2"
+      >
+        <span
+          v-for="(lightClass, idx) in fairyLights"
+          :key="idx"
+          class="twinkle-light h-2.5 w-2.5 rounded-full shadow-[0_0_10px_2px]"
+          :class="lightClass"
+          :style="{ animationDelay: `${idx * 0.25}s` }"
+        />
+      </div>
+
+      <!-- Tarjeta navideña -->
+      <div
+        class="relative overflow-hidden rounded-3xl border border-amber-200/30 bg-white/95 p-6 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)] backdrop-blur-md sm:p-8"
+      >
+        <!-- Franja superior tipo bastón de caramelo -->
+        <div
+          aria-hidden="true"
+          class="candy-stripe absolute inset-x-0 top-0 h-1.5"
+        />
+
+        <!-- Adornos sutiles de esquina -->
+        <Snowflake
+          aria-hidden="true"
+          class="spin-slow pointer-events-none absolute -right-4 -top-4 size-20 text-emerald-900/[0.05]"
+        />
+        <TreePine
+          aria-hidden="true"
+          class="pointer-events-none absolute -bottom-3 -left-3 size-20 text-red-900/[0.05]"
+        />
+
+        <!-- Cabecera -->
+        <div class="flex flex-col items-center text-center">
+          <div
+            class="float-gift relative mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-red-600 to-red-800 text-amber-200 shadow-lg shadow-red-900/30 ring-4 ring-amber-400/30"
+          >
+            <Gift class="size-7" aria-hidden="true" />
+            <Sparkles
+              class="absolute -right-1.5 -top-1.5 size-4 text-amber-400 animate-pulse"
+              aria-hidden="true"
+            />
+          </div>
+
+          <span
+            class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-800 ring-1 ring-emerald-600/20"
+          >
+            Edición Navidad
+          </span>
+
+          <h1
+            class="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl"
+          >
+            Amigo <span class="text-red-700">Secreto</span>
+          </h1>
+          <p class="mt-1 text-sm text-slate-600">
+            Inicia sesión con tu usuario personal para descubrir tu sorteo.
+          </p>
+        </div>
+
+        <!-- Formulario -->
+        <form class="mt-6 space-y-4" @submit.prevent="onSubmit">
+          <AppField
+            v-model="username"
+            label="Usuario"
+            name="username"
+            autocomplete="username"
+            placeholder="tu.usuario"
+            required
+          />
+
+          <AppField
+            v-model="password"
+            label="Contraseña"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            placeholder="••••••••"
+            required
+          />
+
+          <AppAlert v-if="error" variant="error">{{ error }}</AppAlert>
+
+          <AppButton
+            type="submit"
+            variant="festive"
+            :loading="loading"
+            block
+          >
+            <LogIn v-if="!loading" class="size-4" aria-hidden="true" />
+            {{ loading ? "Abriendo trineo…" : "Entrar al sorteo" }}
+          </AppButton>
+        </form>
+      </div>
+
+      <!-- Nota al pie -->
+      <p class="mt-5 text-center text-xs leading-relaxed text-emerald-100/75">
+        Participantes: usan su usuario personal y la contraseña compartida de su
+        familia. La recuperación de contraseña la gestiona un administrador.
+      </p>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+/* Entrada suave de la tarjeta */
+.card-entrance {
+  animation: fadeSlideUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-entrance {
+    animation: none !important;
+  }
+}
+</style>

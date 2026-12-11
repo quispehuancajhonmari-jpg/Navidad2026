@@ -2,6 +2,7 @@
 .output
 .data
 .nuxt
+.nuxtrc
 .nitro
 .cache
 dist
@@ -12,6 +13,12 @@ node_modules
 # Logs
 logs
 *.log
+
+# Test outputs
+coverage
+test-results
+playwright-report
+blob-report
 
 # Misc
 .DS_Store

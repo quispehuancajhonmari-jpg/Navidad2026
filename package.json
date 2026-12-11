@@ -2,16 +2,45 @@
   "name": "SorteoNavidad",
   "type": "module",
   "private": true,
+  "packageManager": "pnpm@12.4.2",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare"
+    "postinstall": "nuxt prepare",
+    "typecheck": "nuxt typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "e2e:cleanup": "node --env-file=.env scripts/e2e-cleanup.ts",
+    "auth:gate": "node --env-file=.env scripts/auth-gate.ts",
+    "auth:gate:check": "node --env-file=.env scripts/auth-gate.ts --check",
+    "db:check": "node --env-file=.env scripts/db-check.ts",
+    "db:test": "node --env-file=.env scripts/db-test.ts"
   },
   "dependencies": {
+    "@lucide/vue": "^1.89.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vite-pwa/nuxt": "^2.0.5",
     "nuxt": "^4.7.1",
+    "tailwindcss": "^4.3.5",
     "vue": "^3.5.46",
-    "vue-router": "^5.5.3"
+    "vue-router": "^5.5.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@nuxt/test-utils": "^4.5.0",
+    "@playwright/test": "^1.66.0",
+    "@vue/test-utils": "^2.6.0",
+    "happy-dom": "^21.0.4",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.1"
   }
 }

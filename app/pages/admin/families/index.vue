@@ -1,0 +1,140 @@
+<script setup lang="ts">
+definePageMeta({ middleware: ['admin'] })
+import { computed, ref } from 'vue'
+import { Plus } from '@lucide/vue'
+import { useAdmin } from '../../../composables/useAdmin'
+
+useHead({ title: 'Familias' })
+
+const { listFamilies, createFamily, deleteFamily } = useAdmin()
+const familiesData = await useAsyncData('admin-families', listFamilies)
+const families = computed(() => familiesData.data.value?.families ?? [])
+const loading = familiesData.pending.value
+const error = familiesData.error.value
+
+const formOpen = ref(false)
+const submitting = ref(false)
+const newName = ref('')
+const newDescription = ref('')
+const createError = ref('')
+const deleteLoading = ref<string | null>(null)
+
+async function onCreate() {
+  createError.value = ''
+  submitting.value = true
+  try {
+    await createFamily({ name: newName.value, description: newDescription.value || null })
+    newName.value = ''
+    newDescription.value = ''
+    formOpen.value = false
+    await familiesData.refresh()
+  } catch (e: any) {
+    createError.value = e?.data?.message || e?.statusMessage || 'No se pudo crear la familia'
+  } finally {
+    submitting.value = false
+  }
+}
+
+async function onDelete(id: string, name: string) {
+  if (!confirm(`¿Eliminar la familia "${name}"?\nNo debe tener participantes ni historial de eventos.`)) return
+  deleteLoading.value = id
+  try {
+    await deleteFamily(id)
+    await familiesData.refresh()
+  } catch (e: any) {
+    alert(e?.data?.message || e?.statusMessage || 'No se pudo eliminar la familia')
+  } finally {
+    deleteLoading.value = null
+  }
+}
+</script>
+
+<template>
+  <div class="space-y-6">
+    <PageHeader
+      badge="Taller de Santa · Grupos"
+      title="Familias"
+      description="Las familias son entidades persistentes y se reutilizan entre eventos."
+    >
+      <template #actions>
+        <AppButton variant="festive" @click="formOpen = !formOpen">
+          <Plus class="size-4" aria-hidden="true" />
+          {{ formOpen ? 'Cancelar' : 'Nueva familia' }}
+        </AppButton>
+      </template>
+    </PageHeader>
+
+    <AppAlert v-if="error" variant="error" title="Error">{{ error.message }}</AppAlert>
+
+    <section
+      v-if="formOpen"
+      class="stagger-2 relative overflow-hidden rounded-2xl border border-amber-300/45 bg-white/95 p-5 shadow-sm sm:p-6"
+    >
+      <div aria-hidden="true" class="candy-stripe absolute inset-x-0 top-0 h-1.5" />
+      <h2 class="mb-4 text-sm font-semibold text-slate-900">Crear familia</h2>
+      <form @submit.prevent="onCreate" class="grid items-end gap-3 sm:grid-cols-4">
+        <AppField label="Nombre" name="name" v-model="newName" placeholder="Ej. Familia Pérez" required />
+        <AppField label="Descripción" name="description" v-model="newDescription" placeholder="Opcional" />
+        <div class="flex items-center gap-2 sm:col-span-2">
+          <AppButton type="submit" :loading="submitting">Crear familia</AppButton>
+          <AppButton type="button" variant="ghost" @click="formOpen = false">Cancelar</AppButton>
+        </div>
+        <AppAlert v-if="createError" class="col-span-full" variant="error">{{ createError }}</AppAlert>
+      </form>
+    </section>
+
+    <section class="stagger-2 relative overflow-hidden rounded-2xl border border-emerald-900/10 bg-white/95 shadow-sm">
+      <div aria-hidden="true" class="h-1 w-full bg-gradient-to-r from-emerald-600 to-emerald-400" />
+      <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <h2 class="text-sm font-semibold text-slate-900">Listado de familias</h2>
+        <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-600/15">
+          {{ families.length }}
+        </span>
+      </div>
+
+      <div v-if="families.length === 0" class="p-5">
+        <EmptyState title="No hay familias" description="Crea la primera familia desde el formulario de arriba." />
+      </div>
+
+      <div v-else class="overflow-x-auto">
+        <table class="w-full border-collapse text-left text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 bg-slate-50/70">
+              <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Nombre</th>
+              <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Descripción</th>
+              <th class="px-5 py-3 text-center text-xs font-semibold uppercase tracking-wider text-slate-500">Miembros</th>
+              <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Acciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr v-for="family in families" :key="family.id" class="transition-colors hover:bg-emerald-50/30">
+              <td class="px-5 py-3.5 font-medium text-slate-900">{{ family.name }}</td>
+              <td class="px-5 py-3.5 text-slate-500">{{ family.description || '—' }}</td>
+              <td class="px-5 py-3.5 text-center">
+                <span class="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800">
+                  {{ family.memberCount }}
+                </span>
+              </td>
+              <td class="whitespace-nowrap px-5 py-3.5 text-right">
+                <NuxtLink
+                  :to="`/admin/families/${family.id}`"
+                  class="mr-3 text-sm font-semibold text-emerald-700 hover:text-emerald-900 hover:underline"
+                >
+                  Abrir
+                </NuxtLink>
+                <AppButton
+                  variant="danger"
+                  size="sm"
+                  :loading="deleteLoading === family.id"
+                  @click="onDelete(family.id, family.name)"
+                >
+                  Eliminar
+                </AppButton>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</template>

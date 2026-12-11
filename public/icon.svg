@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Amigo Secreto">
+  <rect width="64" height="64" rx="16" fill="#047857" />
+  <path d="M20 28h24v20a2 2 0 0 1-2 2H22a2 2 0 0 1-2-2V28Z" fill="#ecfdf5" />
+  <path d="M17 22h30v7H17z" fill="#a7f3d0" />
+  <path d="M32 22v28" stroke="#047857" stroke-width="2.5" />
+  <path
+    d="M32 22c-3.6 0-8-1.2-8-5.2C24 14.2 26 13 28 13c3 0 4 3.5 4 9Zm0 0c3.6 0 8-1.2 8-5.2C40 14.2 38 13 36 13c-3 0-4 3.5-4 9Z"
+    fill="none"
+    stroke="#fbbf24"
+    stroke-width="2.5"
+    stroke-linejoin="round"
+  />
+</svg>
