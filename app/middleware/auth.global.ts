@@ -1,5 +1,6 @@
 export default defineNuxtRouteMiddleware(async (to) => {
-  if (to.path === '/login') return
+  const publicPaths = ['/login', '/security-tips']
+  if (publicPaths.includes(to.path)) return
 
   const user = useAuthUser()
   if (user.value) return

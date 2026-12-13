@@ -6,6 +6,7 @@ import {
   Snowflake,
   TreePine,
   UserRound,
+  ShieldAlert,
 } from "@lucide/vue";
 
 const route = useRoute();
@@ -196,13 +197,23 @@ const fairyLights = [
           <span>Amigo Secreto · Sorteo familiar de Navidad</span>
         </div>
 
-        <div class="flex items-center gap-1.5 text-emerald-800/75">
-          <TreePine class="size-3.5" aria-hidden="true" />
-          <span>¡Felices fiestas!</span>
-          <Snowflake
-            class="spin-slow size-3.5 text-sky-600/70"
-            aria-hidden="true"
-          />
+        <div class="flex flex-col sm:flex-row items-center gap-2 sm:gap-4">
+          <div class="flex items-center gap-1.5 text-emerald-800/75">
+            <TreePine class="size-3.5" aria-hidden="true" />
+            <span>¡Felices fiestas!</span>
+            <Snowflake
+              class="spin-slow size-3.5 text-sky-600/70"
+              aria-hidden="true"
+            />
+          </div>
+
+          <NuxtLink
+            to="/security-tips"
+            class="flex items-center gap-1.5 text-xs text-emerald-700 hover:text-emerald-900 transition-colors"
+          >
+            <ShieldAlert class="size-3.5" aria-hidden="true" />
+            <span>Consejos de seguridad</span>
+          </NuxtLink>
         </div>
       </div>
     </footer>
