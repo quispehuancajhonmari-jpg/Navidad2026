@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import {
+  ArrowRight,
+  CalendarHeart,
+  Check,
   Gift,
   KeyRound,
   RefreshCw,
@@ -8,34 +11,58 @@ import {
   Sparkles,
   TreePine,
   UserRound,
-} from "@lucide/vue";
-import type { ParticipantEventSummary } from "../../shared/types/presentation";
+} from '@lucide/vue'
+import type { ParticipantEventSummary } from '../../shared/types/presentation'
+import { apiErrorMessage } from '../../shared/utils/api-error'
 
-useHead({ title: "Inicio" });
+useHead({ title: 'Inicio' })
 
-const user = useAuthUser();
-const isAdmin = computed(() => user.value?.accountType === "admin");
+const user = useAuthUser()
+const isAdmin = computed(() => user.value?.accountType === 'admin')
 
 // Eventos del participante: el servidor los resuelve a partir de la sesión.
-const requestFetch = useRequestFetch();
-const eventsData = await useAsyncData("participant-events", async () => {
-  if (isAdmin.value) return { events: [] as ParticipantEventSummary[] };
-  return await requestFetch<{ events: ParticipantEventSummary[] }>(
-    "/api/participant/events",
-  );
-});
-const myEvents = computed(() => eventsData.data.value?.events ?? []);
+const requestFetch = useRequestFetch()
+const eventsData = await useAsyncData('participant-events', async () => {
+  if (isAdmin.value) return { events: [] as ParticipantEventSummary[] }
+  return await requestFetch<{ events: ParticipantEventSummary[] }>('/api/participant/events')
+})
+const myEvents = computed(() => eventsData.data.value?.events ?? [])
+const loadingEvents = computed(() => eventsData.pending.value)
+const eventsError = computed(() =>
+  eventsData.error.value
+    ? apiErrorMessage(eventsData.error.value, 'No se pudieron cargar tus eventos')
+    : '',
+)
 
-const phaseLabels: Record<string, string> = {
-  waiting: "Sin sorteo",
-  pending: "Preparando la revelación",
-  ready: "Ruleta lista",
-  spinning: "Girando",
-  revealed: "Resultado disponible",
-};
+const justRefreshed = ref(false)
+const christmasBadge = ref('')
 
-function refreshEvents() {
-  void eventsData.refresh();
+onMounted(() => {
+  const now = new Date()
+  const year = now.getMonth() === 11 && now.getDate() > 25 ? now.getFullYear() + 1 : now.getFullYear()
+  const xmas = new Date(year, 11, 25)
+  const diffDays = Math.ceil((xmas.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+  if (diffDays <= 0) {
+    christmasBadge.value = '¡Feliz Navidad!'
+  } else if (diffDays === 1) {
+    christmasBadge.value = '¡Mañana es Navidad!'
+  } else {
+    christmasBadge.value = `Faltan ${diffDays} días para Navidad`
+  }
+})
+
+async function refreshEvents() {
+  await eventsData.refresh()
+  justRefreshed.value = true
+  setTimeout(() => {
+    justRefreshed.value = false
+  }, 1500)
+}
+
+function eventStepIndex(event: ParticipantEventSummary): number {
+  if (event.phase === 'revealed') return 3
+  if (event.phase === 'ready' || event.phase === 'spinning' || event.phase === 'pending') return 2
+  return 1
 }
 </script>
 
@@ -55,45 +82,47 @@ function refreshEvents() {
         class="pointer-events-none absolute -bottom-4 right-12 size-24 text-emerald-300/[0.07]"
       />
 
-      <div
-        class="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
-      >
+      <div class="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <span
-            class="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-400/15 px-3 py-1 text-xs font-semibold text-emerald-200"
-          >
-            <Sparkles class="size-3.5 text-amber-300" aria-hidden="true" />
-            Sesión verificada
-          </span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span
+              class="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-400/15 px-3 py-1 text-xs font-semibold text-emerald-200"
+            >
+              <ShieldCheck class="size-3.5 text-amber-300" aria-hidden="true" />
+              Sesión iniciada
+            </span>
+            <span
+              v-if="christmasBadge"
+              class="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-400/15 px-3 py-1 text-xs font-semibold text-amber-200"
+            >
+              <CalendarHeart class="size-3.5 text-amber-300" aria-hidden="true" />
+              {{ christmasBadge }}
+            </span>
+          </div>
 
-          <h1
-            class="mt-3 text-2xl font-bold tracking-tight text-white sm:text-3xl"
-          >
+          <h1 class="mt-3 text-2xl font-bold tracking-tight text-white sm:text-3xl">
             ¡Hola,
-            <span class="text-amber-300">{{
-              user?.displayName || user?.username
-            }}</span
-            >!
+            <span class="text-amber-300">{{ user?.displayName || user?.username }}</span>!
           </h1>
-          <p
-            class="mt-1.5 max-w-2xl text-sm leading-relaxed text-emerald-100/80"
-          >
-            Consulta tus datos de sesión, entra a tu ruleta individual y
-            descubre tu resultado cuando el administrador inicie la
-            presentación.
+          <p class="mt-1.5 max-w-2xl text-sm leading-relaxed text-emerald-100/80">
+            {{
+              isAdmin
+                ? 'Desde aquí puedes entrar al panel de administración y gestionar familias, participantes, eventos y sorteos.'
+                : 'Consulta tu evento, gira tu ruleta individual y descubre a quién regalas cuando empiece la presentación.'
+            }}
           </p>
         </div>
 
         <div
           aria-hidden="true"
-          class="float-gift hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-red-600 to-red-800 text-amber-200 shadow-lg shadow-red-950/40 ring-2 ring-amber-300/35 sm:flex"
+          class="hidden shrink-0 items-center justify-center sm:flex"
         >
-          <Gift class="size-7" />
+          <SantaClaus mood="greeting" class="h-24 w-24" />
         </div>
       </div>
     </header>
 
-    <!-- Tarjetas de Identidad y Sesión -->
+    <!-- Identidad y siguiente paso -->
     <section class="grid gap-4 sm:grid-cols-2">
       <!-- Tarjeta Identidad -->
       <article
@@ -104,132 +133,114 @@ function refreshEvents() {
           class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-600 to-emerald-400"
         />
 
-        <div
-          class="flex items-center gap-2.5 text-sm font-semibold text-slate-900"
-        >
+        <div class="flex items-center gap-2.5 text-sm font-semibold text-slate-900">
           <span
             class="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/15"
           >
-            <component
-              :is="isAdmin ? ShieldCheck : UserRound"
-              class="size-4"
-              aria-hidden="true"
-            />
+            <component :is="isAdmin ? ShieldCheck : UserRound" class="size-4" aria-hidden="true" />
           </span>
           <span>Identidad</span>
         </div>
 
         <dl class="mt-4 space-y-2.5 text-sm">
-          <div
-            class="flex items-center justify-between gap-4 border-b border-slate-100 pb-2"
-          >
+          <div class="flex items-center justify-between gap-4 border-b border-slate-100 pb-2">
             <dt class="text-slate-500">Usuario</dt>
             <dd class="font-medium text-slate-900">{{ user?.username }}</dd>
           </div>
-          <div
-            class="flex items-center justify-between gap-4 border-b border-slate-100 pb-2"
-          >
+          <div class="flex items-center justify-between gap-4 border-b border-slate-100 pb-2">
             <dt class="text-slate-500">Nombre</dt>
-            <dd class="font-medium text-slate-900">
-              {{ user?.displayName || "—" }}
-            </dd>
+            <dd class="font-medium text-slate-900">{{ user?.displayName || '—' }}</dd>
           </div>
-          <div
-            class="flex items-center justify-between gap-4 border-b border-slate-100 pb-2"
-          >
+          <div class="flex items-center justify-between gap-4 border-b border-slate-100 pb-2">
             <dt class="text-slate-500">Rol</dt>
             <dd>
-              <span
-                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                :class="
-                  isAdmin
-                    ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-600/20'
-                    : 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/20'
-                "
-              >
-                {{ isAdmin ? "Administrador" : "Participante" }}
-              </span>
+              <StatusBadge
+                kind="accountType"
+                :value="isAdmin ? 'admin' : 'participant'"
+                data-testid="user-role"
+              />
             </dd>
           </div>
           <div class="flex items-center justify-between gap-4">
             <dt class="text-slate-500">Estado</dt>
-            <dd
-              class="inline-flex items-center gap-1.5 font-medium text-slate-900"
-            >
-              <span
-                class="h-2 w-2 rounded-full bg-emerald-500"
-                aria-hidden="true"
+            <dd>
+              <StatusBadge
+                kind="account"
+                :value="user?.status ?? 'active'"
+                data-testid="user-status"
               />
-              {{ user?.status }}
             </dd>
           </div>
         </dl>
       </article>
 
-      <!-- Tarjeta Familia y sesión -->
+      <!-- Administradores: acceso directo al panel -->
       <article
-        class="stagger-3 group relative overflow-hidden rounded-2xl border border-red-900/10 bg-white/95 p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+        v-if="isAdmin"
+        class="stagger-3 group relative overflow-hidden rounded-2xl border border-amber-300/50 bg-white/95 p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+      >
+        <div
+          aria-hidden="true"
+          class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 via-red-500 to-emerald-600"
+        />
+
+        <div class="flex items-center gap-2.5 text-sm font-semibold text-slate-900">
+          <span
+            class="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-700 ring-1 ring-amber-600/20"
+          >
+            <Sparkles class="size-4" aria-hidden="true" />
+          </span>
+          <span>Panel de administración</span>
+        </div>
+
+        <p class="mt-3 text-sm leading-relaxed text-slate-600">
+          Gestiona familias, participantes, eventos, sorteos y la presentación individual desde un
+          único lugar.
+        </p>
+
+        <NuxtLink
+          to="/admin"
+          class="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+        >
+          Abrir panel
+          <ArrowRight class="size-4" aria-hidden="true" />
+        </NuxtLink>
+      </article>
+
+      <!-- Participantes: cómo funciona -->
+      <article
+        v-else
+        class="stagger-3 relative overflow-hidden rounded-2xl border border-red-900/10 bg-white/95 p-5 shadow-sm"
       >
         <div
           aria-hidden="true"
           class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-red-700 via-red-500 to-amber-400"
         />
 
-        <div
-          class="flex items-center gap-2.5 text-sm font-semibold text-slate-900"
-        >
+        <div class="flex items-center gap-2.5 text-sm font-semibold text-slate-900">
           <span
             class="flex h-8 w-8 items-center justify-center rounded-xl bg-red-50 text-red-700 ring-1 ring-red-600/15"
           >
             <KeyRound class="size-4" aria-hidden="true" />
           </span>
-          <span>Familia y sesión</span>
+          <span>Cómo funciona</span>
         </div>
 
-        <dl class="mt-4 space-y-3 text-sm">
-          <div
-            class="flex items-center justify-between gap-4 border-b border-slate-100 pb-2.5"
-          >
-            <dt class="text-slate-500">Familia</dt>
-            <dd
-              class="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-medium text-slate-800"
-            >
-              {{ user?.familyId || "Sin familia (administrador)" }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-slate-500">ID de sesión</dt>
-            <dd
-              class="mt-1.5 break-all rounded-lg border border-slate-200/80 bg-slate-50/80 px-2.5 py-1.5 font-mono text-xs text-slate-700"
-            >
-              {{ user?.id }}
-            </dd>
-          </div>
-        </dl>
+        <ol class="mt-3 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-slate-600">
+          <li>Un administrador te inscribe en el evento de este año.</li>
+          <li>Cuando empiece la presentación, gira tu ruleta.</li>
+          <li>Solo tú ves a quién te toca regalar.</li>
+        </ol>
       </article>
     </section>
 
-    <!-- Alerta de Administrador -->
-    <AppAlert
-      v-if="isAdmin"
-      class="stagger-4"
-      variant="info"
-      title="Sesión administrativa"
-    >
-      Desde el panel de administración puedes gestionar familias,
-      participantes, eventos y sorteos.
-    </AppAlert>
-
-    <!-- Sección Mi sorteo (Participantes) -->
+    <!-- Sección Mi sorteo (participantes) -->
     <section
-      v-else
+      v-if="!isAdmin"
       class="stagger-4 relative overflow-hidden rounded-2xl border border-amber-300/50 bg-white/95 p-5 shadow-sm sm:p-6"
     >
       <!-- Borde superior tipo bastón de caramelo -->
-      <div
-        aria-hidden="true"
-        class="candy-stripe absolute inset-x-0 top-0 h-1.5"
-      />
+      <div aria-hidden="true" class="candy-stripe absolute inset-x-0 top-0 h-1.5" />
 
       <div class="flex items-start justify-between gap-3">
         <div class="flex items-start gap-3">
@@ -241,21 +252,40 @@ function refreshEvents() {
           <div>
             <h2 class="text-base font-semibold text-slate-900">Mi sorteo</h2>
             <p class="mt-1 text-sm text-slate-600">
-              Tu ruleta es individual: solo tú ves tu resultado, y puedes
-              retomarla si pierdes la conexión.
+              Tu ruleta es individual: solo tú ves tu resultado y puedes retomarla si pierdes la
+              conexión.
             </p>
           </div>
         </div>
         <button
           type="button"
-          class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50"
+          class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50 active:scale-[0.97]"
           data-testid="refresh-my-events"
           @click="refreshEvents"
         >
-          <RefreshCw class="size-4" aria-hidden="true" />
-          Actualizar
+          <Check v-if="justRefreshed && !loadingEvents" class="size-4 text-emerald-600" aria-hidden="true" />
+          <RefreshCw v-else class="size-4" :class="{ 'animate-spin': loadingEvents }" aria-hidden="true" />
+          {{ justRefreshed && !loadingEvents ? 'Actualizado' : 'Actualizar' }}
         </button>
       </div>
+
+      <AppAlert
+        v-if="eventsError"
+        class="mt-4"
+        variant="error"
+        title="No se pudieron cargar tus eventos"
+      >
+        <p>{{ eventsError }}</p>
+        <AppButton
+          class="mt-3"
+          variant="secondary"
+          size="sm"
+          :loading="loadingEvents"
+          @click="refreshEvents"
+        >
+          Reintentar
+        </AppButton>
+      </AppAlert>
 
       <ul v-if="myEvents.length" class="mt-4 space-y-3" data-testid="my-events">
         <li v-for="event in myEvents" :key="event.id">
@@ -263,25 +293,40 @@ function refreshEvents() {
             :to="`/event/${event.id}`"
             class="flex items-center justify-between gap-3 rounded-xl border border-emerald-900/10 bg-gradient-to-br from-emerald-50/70 to-amber-50/40 px-4 py-3 transition hover:border-emerald-300 hover:shadow-sm"
           >
-            <span>
-              <span class="block text-sm font-semibold text-slate-900">
-                {{ event.name }}
+            <span class="min-w-0">
+              <span class="block text-sm font-semibold text-slate-900">{{ event.name }}</span>
+              <span class="mt-0.5 block text-xs text-slate-500">{{ event.year }}</span>
+              <span class="mt-2 flex flex-wrap gap-1.5">
+                <StatusBadge kind="event" :value="event.status" />
+                <StatusBadge kind="phase" :value="event.phase" />
               </span>
-              <span class="mt-0.5 block text-xs text-slate-500">
-                {{ phaseLabels[event.phase] || event.phase }}
+              <span class="mt-2.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                <span :class="eventStepIndex(event) >= 1 ? 'text-emerald-700 font-semibold' : ''">
+                  1. Inscrito
+                </span>
+                <span aria-hidden="true">→</span>
+                <span :class="eventStepIndex(event) >= 2 ? 'text-emerald-700 font-semibold' : ''">
+                  2. Sorteo listo
+                </span>
+                <span aria-hidden="true">→</span>
+                <span :class="eventStepIndex(event) >= 3 ? 'text-amber-700 font-semibold' : ''">
+                  3. ¡Revelado!
+                </span>
               </span>
             </span>
-            <span
-              class="inline-flex shrink-0 items-center rounded-full bg-white px-2.5 py-1 text-xs font-semibold capitalize text-emerald-800 ring-1 ring-emerald-600/15"
-            >
-              {{ event.status }}
-            </span>
+            <ArrowRight class="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
           </NuxtLink>
         </li>
       </ul>
 
+      <LoadingSpinner
+        v-else-if="loadingEvents && !eventsError"
+        class="mt-4"
+        label="Cargando tus eventos…"
+      />
+
       <EmptyState
-        v-else
+        v-else-if="!eventsError"
         class="mt-4"
         title="Aún no hay evento activo"
         description="Cuando un administrador te inscriba en un evento, tu ruleta navideña aparecerá aquí."

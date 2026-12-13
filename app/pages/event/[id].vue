@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { Gift, PartyPopper, RefreshCw, Sparkles, TriangleAlert } from '@lucide/vue'
+import { Check, Eye, EyeOff, Gift, PartyPopper, RefreshCw, Sparkles, TriangleAlert, Volume2, VolumeX } from '@lucide/vue'
+import type { SantaMood } from '~/components/SantaClaus.vue'
 import type { ParticipantEventState } from '../../../shared/types/presentation'
+import { apiErrorMessage } from '../../../shared/utils/api-error'
 import { isPresentationActivePhase } from '../../../shared/utils/pwa'
 
 /**
@@ -42,6 +44,14 @@ const loadError = ref('')
 
 const phase = computed(() => state.value?.phase ?? 'waiting')
 const eventStatus = computed(() => state.value?.event.status ?? 'draft')
+
+const loadErrorMessage = computed(() => {
+  if (loadError.value) return loadError.value
+  if (initialError.value) {
+    return apiErrorMessage(initialError.value, 'No se pudo cargar tu ruleta')
+  }
+  return ''
+})
 
 // Mientras la ruleta está lista o girando, PwaManager no muestra el aviso de
 // actualización para no tapar el botón ni la animación.
@@ -92,9 +102,8 @@ async function reloadState(): Promise<void> {
     )
     state.value = next
     loadError.value = ''
-  } catch (e: any) {
-    loadError.value =
-      e?.data?.statusMessage || e?.statusMessage || 'No se pudo actualizar tu ruleta'
+  } catch (e: unknown) {
+    loadError.value = apiErrorMessage(e, 'No se pudo actualizar tu ruleta')
   } finally {
     inFlight = false
   }
@@ -109,16 +118,77 @@ async function onSpin() {
       { method: 'POST' },
     )
     state.value = next
-  } catch (e: any) {
-    spinError.value = e?.data?.statusMessage || e?.statusMessage || 'No se pudo iniciar la ruleta'
+  } catch (e: unknown) {
+    spinError.value = apiErrorMessage(e, 'No se pudo iniciar la ruleta')
   } finally {
     spinning.value = false
   }
 }
 
+const reloading = ref(false)
+const justRefreshed = ref(false)
+const revealedHidden = ref(false)
+const showConfetti = ref(false)
+const { soundEnabled, toggleSound, playTick, playRevealChime } = useFestiveSound()
+
+const santaMood = computed<SantaMood>(() => {
+  switch (phase.value) {
+    case 'ready':
+      return 'curious'
+    case 'spinning':
+      return 'cover-eyes'
+    case 'revealed':
+      return 'celebrate'
+    default:
+      return 'idle'
+  }
+})
+
+const santaBubble = computed(() => {
+  switch (phase.value) {
+    case 'waiting':
+      return '¡Pronto habrá sorteo!'
+    case 'pending':
+      return 'Preparando la magia…'
+    case 'ready':
+      return '¡Dale a girar!'
+    case 'spinning':
+      return '¡No miro nada! 🙈'
+    case 'revealed':
+      return '¡Guarda el secreto! 🎁'
+    default:
+      return ''
+  }
+})
+
 async function onRefresh() {
-  await reloadState()
+  reloading.value = true
+  try {
+    await reloadState()
+    justRefreshed.value = true
+    setTimeout(() => {
+      justRefreshed.value = false
+    }, 1500)
+  } finally {
+    reloading.value = false
+  }
 }
+
+watch(remainingSeconds, (sec, prevSec) => {
+  if (phase.value === 'spinning' && sec !== prevSec && sec > 0 && sec <= 5) {
+    playTick()
+  }
+})
+
+watch(phase, (nextPhase, prevPhase) => {
+  if (nextPhase === 'revealed' && prevPhase && prevPhase !== 'revealed') {
+    showConfetti.value = true
+    playRevealChime()
+    setTimeout(() => {
+      showConfetti.value = false
+    }, 3200)
+  }
+})
 
 // Cuando la cuenta atrás llega a cero, el servidor confirma la revelación.
 watch(remainingMs, (value, previous) => {
@@ -200,6 +270,7 @@ const phaseDescription = computed(() => {
 
 <template>
   <div class="space-y-6">
+    <FestiveConfetti :active="showConfetti" />
     <PageHeader
       badge="Mi sorteo"
       :title="phaseTitle"
@@ -208,15 +279,14 @@ const phaseDescription = computed(() => {
     />
 
     <AppAlert
-      v-if="initialError || loadError"
+      v-if="loadErrorMessage"
       variant="error"
       title="No se pudo cargar tu ruleta"
     >
-      {{
-        (initialError as { data?: { message?: string } })?.data?.message ||
-        (initialError as Error)?.message ||
-        loadError
-      }}
+      <p>{{ loadErrorMessage }}</p>
+      <AppButton class="mt-3" variant="secondary" size="sm" @click="onRefresh">
+        Reintentar
+      </AppButton>
     </AppAlert>
 
     <div
@@ -232,18 +302,35 @@ const phaseDescription = computed(() => {
         <span v-if="connected">Conectado en tiempo real</span>
         <span v-else>Actualizando automáticamente</span>
       </span>
-      <span class="flex items-center gap-2">
-        <span class="capitalize">Estado del evento: {{ eventStatus }}</span>
+      <span class="flex items-center gap-1.5">
+        <span>Estado del evento:</span>
+        <StatusBadge kind="event" :value="eventStatus" data-testid="event-status" />
+        <StatusBadge kind="phase" :value="phase" />
+      </span>
+      <div class="flex items-center gap-2">
         <button
           type="button"
-          class="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold text-emerald-700 transition hover:bg-emerald-50"
+          class="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold text-slate-600 transition hover:bg-slate-100 active:scale-[0.97]"
+          :aria-pressed="soundEnabled"
+          :aria-label="soundEnabled ? 'Silenciar sonidos festivos' : 'Activar sonidos festivos'"
+          @click="toggleSound"
+        >
+          <Volume2 v-if="soundEnabled" class="size-3.5 text-emerald-700" aria-hidden="true" />
+          <VolumeX v-else class="size-3.5 text-slate-400" aria-hidden="true" />
+          <span class="hidden sm:inline">{{ soundEnabled ? 'Sonido' : 'Silencio' }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold text-emerald-700 transition hover:bg-emerald-50 active:scale-[0.97]"
           data-testid="refresh-presentation"
           @click="onRefresh"
         >
-          <RefreshCw class="size-3.5" aria-hidden="true" />
-          Actualizar
+          <Check v-if="justRefreshed && !reloading" class="size-3.5 text-emerald-600" aria-hidden="true" />
+          <RefreshCw v-else class="size-3.5" :class="{ 'animate-spin': reloading }" aria-hidden="true" />
+          {{ justRefreshed && !reloading ? 'Actualizado' : 'Actualizar' }}
         </button>
-      </span>
+      </div>
     </div>
 
     <section
@@ -252,34 +339,70 @@ const phaseDescription = computed(() => {
     >
       <div aria-hidden="true" class="candy-stripe absolute inset-x-0 top-0 h-1.5" />
 
-      <!-- Ruleta -->
+      <!-- Ruleta + Santa acompañante -->
       <div class="flex flex-col items-center gap-6">
-        <DrawRoulette
-          :spinning="phase === 'spinning'"
-          :label="state.participant.displayName"
-          :caption="
-            phase === 'spinning'
-              ? `Te faltan ${remainingSeconds} s para la revelación`
-              : ''
-          "
-        />
+        <div class="flex w-full flex-col items-center justify-center gap-6 md:flex-row md:gap-10">
+          <div class="hidden shrink-0 pt-6 md:block">
+            <SantaClaus :mood="santaMood" :bubble="santaBubble" class="h-48 w-48 lg:h-56 lg:w-56" />
+          </div>
+
+          <DrawRoulette
+            :spinning="phase === 'spinning'"
+            :label="state.participant.displayName"
+            :countdown="phase === 'spinning' && remainingSeconds <= 3 ? remainingSeconds : null"
+            :caption="
+              phase === 'spinning'
+                ? `Te faltan ${remainingSeconds} s para la revelación`
+                : ''
+            "
+          />
+        </div>
 
         <!-- Revelación -->
         <div
           v-if="phase === 'revealed' && state.result"
-          class="reveal-box w-full rounded-2xl border border-emerald-300 bg-gradient-to-br from-emerald-50 via-amber-50/60 to-red-50/50 p-6 text-center"
+          class="reveal-box relative w-full overflow-hidden rounded-2xl border border-emerald-300 bg-gradient-to-br from-emerald-50 via-amber-50/70 to-red-50/60 p-6 text-center shadow-md shadow-emerald-900/10"
           data-testid="participant-result"
+          aria-live="polite"
         >
-          <PartyPopper class="mx-auto size-7 text-emerald-600" aria-hidden="true" />
-          <p class="mt-2 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">
-            Debes regalar a
+          <Sparkles
+            aria-hidden="true"
+            class="pointer-events-none absolute left-4 top-4 size-5 animate-pulse text-amber-400"
+          />
+          <Sparkles
+            aria-hidden="true"
+            class="pointer-events-none absolute right-4 top-4 size-5 animate-pulse text-red-400"
+          />
+          <div
+            class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700 shadow-sm ring-2 ring-emerald-200"
+          >
+            <PartyPopper class="size-6 animate-bounce" aria-hidden="true" />
+          </div>
+          <p class="mt-3 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">
+            Te toca regalar a
           </p>
-          <p class="mt-1 text-3xl font-bold text-slate-900" data-testid="participant-receiver">
+          <p
+            class="mt-1 text-3xl font-bold text-slate-900 transition duration-200"
+            :class="revealedHidden ? 'select-none blur-md' : ''"
+            data-testid="participant-receiver"
+          >
             {{ state.result.receiverDisplayName }}
           </p>
-          <p class="mt-3 text-sm text-slate-600">
-            Guarda el secreto y prepara su regalo 🎁
-          </p>
+          <div class="mt-3 flex flex-col items-center gap-2">
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white/85 px-3 py-1 text-xs font-semibold text-emerald-800 shadow-sm transition hover:bg-white active:scale-[0.97]"
+              :aria-pressed="revealedHidden"
+              @click="revealedHidden = !revealedHidden"
+            >
+              <Eye v-if="revealedHidden" class="size-3.5" aria-hidden="true" />
+              <EyeOff v-else class="size-3.5" aria-hidden="true" />
+              {{ revealedHidden ? 'Mostrar resultado' : 'Ocultar para privacidad' }}
+            </button>
+            <p class="text-sm text-slate-600">
+              Guarda el secreto y prepara su regalo 🎁
+            </p>
+          </div>
         </div>
 
         <AppAlert v-if="spinError" variant="error" title="No se pudo iniciar la ruleta">
@@ -321,13 +444,17 @@ const phaseDescription = computed(() => {
           v-else-if="phase === 'spinning'"
           class="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
           data-testid="spinning-hint"
+          aria-live="polite"
         >
           <RefreshCw class="size-4 shrink-0 animate-spin" aria-hidden="true" />
-          <span>Tu resultado se revelará en {{ remainingSeconds }} s. No cierres esta página.</span>
+          <span>
+            Tu resultado se revelará en {{ remainingSeconds }} s. Puedes cerrar esta página y
+            volver: continuarás donde lo dejaste.
+          </span>
         </div>
 
         <div
-          v-if="eventStatus === 'finished'"
+          v-else-if="eventStatus === 'finished'"
           class="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600"
         >
           <Gift class="size-4 shrink-0" aria-hidden="true" />

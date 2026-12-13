@@ -3,15 +3,34 @@ definePageMeta({ middleware: ['admin'] })
 import { computed, ref } from 'vue'
 import { Plus, Calendar } from '@lucide/vue'
 import { useAdmin } from '../../../composables/useAdmin'
+import { useConfirm } from '../../../composables/useConfirm'
 import { useFormErrors } from '../../../composables/useFormErrors'
+import { useToast } from '../../../composables/useToast'
+import { apiErrorMessage } from '../../../../shared/utils/api-error'
 
 useHead({ title: 'Eventos' })
 
 const { listEvents, createEvent, deleteEvent } = useAdmin()
+const confirm = useConfirm()
+const toast = useToast()
 const eventsData = await useAsyncData('admin-events', listEvents)
 const events = computed(() => eventsData.data.value?.events ?? [])
-const loading = eventsData.pending.value
-const error = eventsData.error.value
+const loading = computed(() => eventsData.pending.value)
+const error = computed(() => eventsData.error.value)
+const refreshing = ref(false)
+
+const errorMessage = computed(() =>
+  error.value ? apiErrorMessage(error.value, 'No se pudieron cargar los eventos') : '',
+)
+
+async function reloadEvents() {
+  refreshing.value = true
+  try {
+    await eventsData.refresh()
+  } finally {
+    refreshing.value = false
+  }
+}
 
 const formOpen = ref(false)
 const submitting = ref(false)
@@ -39,8 +58,9 @@ async function onCreate() {
     newEventDate.value = ''
     newBudget.value = ''
     formOpen.value = false
+    toast.success('Evento creado.')
     await eventsData.refresh()
-  } catch (e: any) {
+  } catch (e: unknown) {
     createError.value = createErrors.setError(e, 'No se pudo crear el evento')
   } finally {
     submitting.value = false
@@ -48,32 +68,22 @@ async function onCreate() {
 }
 
 async function onDelete(id: string, name: string) {
-  if (!confirm(`¿Eliminar el evento "${name}"?\nNo debe tener sorteos ejecutados.`)) return
+  const confirmed = await confirm.ask({
+    title: 'Eliminar evento',
+    message: `¿Eliminar el evento "${name}"?\nNo debe tener sorteos ejecutados.`,
+    confirmLabel: 'Eliminar evento',
+  })
+  if (!confirmed) return
+
   deleteLoading.value = id
   try {
     await deleteEvent(id)
+    toast.success('Evento eliminado.')
     await eventsData.refresh()
-  } catch (e: any) {
-    alert(e?.data?.message || e?.statusMessage || 'No se pudo eliminar el evento')
+  } catch (e: unknown) {
+    toast.error(apiErrorMessage(e, 'No se pudo eliminar el evento'))
   } finally {
     deleteLoading.value = null
-  }
-}
-
-function statusClass(status: string): string {
-  switch (status) {
-    case 'drawn':
-    case 'active':
-      return 'bg-emerald-50 text-emerald-700'
-    case 'ready':
-      return 'bg-sky-50 text-sky-700'
-    case 'draft':
-      return 'bg-slate-50 text-slate-700'
-    case 'cancelled':
-    case 'finished':
-      return 'bg-rose-50 text-rose-700'
-    default:
-      return 'bg-slate-50 text-slate-700'
   }
 }
 </script>
@@ -93,7 +103,18 @@ function statusClass(status: string): string {
       </template>
     </PageHeader>
 
-    <AppAlert v-if="error" variant="error" title="Error">{{ error.message }}</AppAlert>
+    <AppAlert v-if="errorMessage" variant="error" title="No se pudieron cargar los eventos">
+      <p>{{ errorMessage }}</p>
+      <AppButton
+        class="mt-3"
+        variant="secondary"
+        size="sm"
+        :loading="refreshing"
+        @click="reloadEvents"
+      >
+        Reintentar
+      </AppButton>
+    </AppAlert>
 
     <section
       v-if="formOpen"
@@ -151,12 +172,7 @@ function statusClass(status: string): string {
                   {{ domainEvent.budget !== null ? domainEvent.budget.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' }) : '—' }}
                 </td>
                 <td class="px-5 py-3.5 text-center">
-                  <span
-                    class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ring-black/5"
-                    :class="statusClass(domainEvent.status)"
-                  >
-                    {{ domainEvent.status }}
-                  </span>
+                  <StatusBadge kind="event" :value="domainEvent.status" />
                 </td>
                 <td class="px-5 py-3.5 text-center">
                   <span class="rounded-md bg-amber-50 px-2 py-0.5 font-mono text-xs font-semibold text-amber-900 ring-1 ring-amber-500/20">
@@ -192,11 +208,8 @@ function statusClass(status: string): string {
                 </p>
               </div>
               <div class="flex shrink-0 flex-col items-end gap-1.5">
-                <span
-                  class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ring-black/5"
-                  :class="statusClass(domainEvent.status)"
-                >
-                  {{ domainEvent.status }}
+                <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ring-black/5">
+                  <StatusBadge kind="event" :value="domainEvent.status" />
                 </span>
                 <span class="rounded-md bg-amber-50 px-2 py-0.5 font-mono text-xs font-semibold text-amber-900 ring-1 ring-amber-500/20">
                   {{ domainEvent.memberCount }} inscritos

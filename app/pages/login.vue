@@ -1,13 +1,107 @@
 <script setup lang="ts">
-import { Gift, LogIn, Snowflake, Sparkles, TreePine } from "@lucide/vue";
+import { Eye, EyeOff, Gift, LogIn, Snowflake, Sparkles, TreePine } from "@lucide/vue";
+import type { SantaMood } from "~/components/SantaClaus.vue";
 
 definePageMeta({ layout: false });
 useHead({ title: "Iniciar sesión" });
 
 const username = ref("");
 const password = ref("");
+const showPassword = ref(false);
 const error = ref("");
 const loading = ref(false);
+
+const activeField = ref<"username" | "password" | null>(null);
+const isTypingUsername = ref(false);
+const hasErrorMood = ref(false);
+const loginSuccess = ref(false);
+const hasGreeted = ref(false);
+
+let greetingTimer: ReturnType<typeof setTimeout> | undefined;
+
+onMounted(() => {
+  greetingTimer = setTimeout(() => {
+    hasGreeted.value = true;
+  }, 3200);
+});
+
+onUnmounted(() => {
+  if (greetingTimer) clearTimeout(greetingTimer);
+});
+
+const santaMood = computed<SantaMood>(() => {
+  if (loginSuccess.value) return "celebrate";
+  if (hasErrorMood.value) return "error";
+  if (activeField.value === "password") {
+    return showPassword.value ? "peeking" : "cover-eyes";
+  }
+  if (activeField.value === "username") {
+    return isTypingUsername.value ? "typing-username" : "curious";
+  }
+  return hasGreeted.value ? "idle" : "greeting";
+});
+
+const santaBubble = computed(() => {
+  switch (santaMood.value) {
+    case "greeting":
+      return "¡Ho, ho, ho! ¡Bienvenido!";
+    case "curious":
+      return "¿Cuál es tu usuario?";
+    case "typing-username":
+      return "¡Qué buen nombre!";
+    case "cover-eyes":
+      return "¡No miro tu clave!";
+    case "peeking":
+      return "Solo un ojito… 👀";
+    case "error":
+      return "Mmm, revisa tus datos";
+    case "celebrate":
+      return "¡Nos vemos en el sorteo!";
+    default:
+      return "";
+  }
+});
+
+function onUsernameFocus() {
+  activeField.value = "username";
+  hasErrorMood.value = false;
+  isTypingUsername.value = false;
+}
+
+function onUsernameInput() {
+  hasErrorMood.value = false;
+  activeField.value = "username";
+  isTypingUsername.value = username.value.length > 0;
+}
+
+function onUsernameBlur() {
+  if (activeField.value === "username") {
+    activeField.value = null;
+    isTypingUsername.value = false;
+  }
+}
+
+function onPasswordFocus() {
+  activeField.value = "password";
+  hasErrorMood.value = false;
+}
+
+function onPasswordInput() {
+  hasErrorMood.value = false;
+  activeField.value = "password";
+}
+
+function onPasswordBlur() {
+  if (activeField.value === "password") {
+    activeField.value = null;
+  }
+}
+
+function togglePasswordVisibility() {
+  showPassword.value = !showPassword.value;
+  hasErrorMood.value = false;
+  activeField.value = "password";
+}
 
 // Copos de nieve determinísticos para evitar problemas de hidratación en SSR
 const snowflakes = Array.from({ length: 28 }, (_, i) => ({
@@ -34,11 +128,15 @@ const fairyLights = [
 
 async function onSubmit() {
   error.value = "";
+  hasErrorMood.value = false;
   loading.value = true;
   try {
     await login(username.value, password.value);
+    loginSuccess.value = true;
+    await new Promise((resolve) => setTimeout(resolve, 900));
     await navigateTo("/");
   } catch (e: any) {
+    hasErrorMood.value = true;
     error.value =
       e?.data?.statusMessage || e?.statusMessage || "No se pudo iniciar sesión";
   } finally {
@@ -86,8 +184,19 @@ async function onSubmit() {
       </span>
     </div>
 
-    <!-- Contenedor principal -->
-    <section class="card-entrance relative z-10 mx-auto w-full max-w-md">
+    <!-- Contenedor principal (Santa al lado del login en desktop) -->
+    <div
+      class="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center justify-center gap-4 md:flex-row md:items-center md:gap-8 lg:gap-12"
+    >
+      <div class="shrink-0 pt-6 md:pt-0">
+        <SantaClaus
+          :mood="santaMood"
+          :bubble="santaBubble"
+          class="h-40 w-40 sm:h-44 sm:w-44 md:h-72 md:w-72 lg:h-80 lg:w-80"
+        />
+      </div>
+
+      <section class="card-entrance w-full max-w-md">
       <!-- Guirnalda de luces superiores -->
       <div
         aria-hidden="true"
@@ -159,17 +268,37 @@ async function onSubmit() {
             autocomplete="username"
             placeholder="tu.usuario"
             required
+            @focus="onUsernameFocus"
+            @input="onUsernameInput"
+            @blur="onUsernameBlur"
           />
 
           <AppField
             v-model="password"
             label="Contraseña"
             name="password"
-            type="password"
+            :type="showPassword ? 'text' : 'password'"
             autocomplete="current-password"
             placeholder="••••••••"
             required
-          />
+            @focus="onPasswordFocus"
+            @input="onPasswordInput"
+            @blur="onPasswordBlur"
+          >
+            <template #suffix>
+              <button
+                type="button"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                :aria-label="showPassword ? 'Ocultar contraseña' : 'Ver contraseña'"
+                :aria-pressed="showPassword"
+                @mousedown.prevent
+                @click="togglePasswordVisibility"
+              >
+                <EyeOff v-if="showPassword" class="size-4" aria-hidden="true" />
+                <Eye v-else class="size-4" aria-hidden="true" />
+              </button>
+            </template>
+          </AppField>
 
           <AppAlert v-if="error" variant="error">{{ error }}</AppAlert>
 
@@ -194,7 +323,8 @@ async function onSubmit() {
         Participantes: usan su usuario personal y la contraseña compartida de su
         familia. La recuperación de contraseña la gestiona un administrador.
       </p>
-    </section>
+      </section>
+    </div>
   </div>
 </template>
 

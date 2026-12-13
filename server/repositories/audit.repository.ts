@@ -53,7 +53,14 @@ export async function insertAuditRecord(
 
 export async function listAuditRecords(
   client: SupabaseClient,
-  filters: { limit: number; entityType?: string; entityId?: string },
+  filters: {
+    limit: number
+    entityType?: string
+    entityId?: string
+    action?: string
+    dateFrom?: string
+    dateTo?: string
+  },
 ): Promise<AuditListResult> {
   let query = client
     .from('audit_log')
@@ -62,6 +69,9 @@ export async function listAuditRecords(
     .limit(filters.limit)
   if (filters.entityType) query = query.eq('entity_type', filters.entityType)
   if (filters.entityId) query = query.eq('entity_id', filters.entityId)
+  if (filters.action) query = query.eq('action', filters.action)
+  if (filters.dateFrom) query = query.gte('created_at', `${filters.dateFrom}T00:00:00.000Z`)
+  if (filters.dateTo) query = query.lte('created_at', `${filters.dateTo}T23:59:59.999Z`)
 
   const { data, error, count } = await query
   if (error) {

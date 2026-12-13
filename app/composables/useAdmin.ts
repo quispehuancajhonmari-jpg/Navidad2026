@@ -36,7 +36,7 @@ export function useAdmin() {
     return adminFetch<FamilyDetail>(`/families/${id}`)
   }
 
-  async function createFamily(body: { name: string; description?: string | null }) {
+  async function createFamily(body: { name: string; description?: string | null; password: string; confirmPassword: string }) {
     return adminFetch<{ family: FamilySummary }>('/families', {
       method: 'POST',
       body,
@@ -45,7 +45,7 @@ export function useAdmin() {
 
   async function updateFamily(
     id: string,
-    body: { name?: string; description?: string | null },
+    body: { name?: string; description?: string | null; password?: string; confirmPassword?: string },
   ) {
     return adminFetch<{ family: FamilySummary }>(`/families/${id}`, { method: 'PATCH', body })
   }
@@ -193,6 +193,17 @@ export function useAdmin() {
     )
   }
 
+  // ---------------------------------------------------------------- family password
+  async function resetFamilyPassword(
+    familyId: string,
+    body: { familyId: string; newPassword: string },
+  ) {
+    return adminFetch<{ ok: boolean }>(`/families/${familyId}/password`, {
+      method: 'POST',
+      body,
+    })
+  }
+
   // --------------------------------------------------------------- dashboard
   async function dashboard() {
     return adminFetch<DashboardSummary>('/dashboard')
@@ -226,6 +237,7 @@ export function useAdmin() {
     startPresentation,
     finishPresentation,
     auditLog,
+    resetFamilyPassword,
     dashboard,
   }
 }

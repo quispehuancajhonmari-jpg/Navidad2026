@@ -194,9 +194,7 @@ test.describe('motor de sorteo', () => {
 
   test('la UI ejecuta el sorteo y muestra el resultado', async ({ page }) => {
     await loginThroughUi(page, fixture!.adminUsername, fixture!.adminPassword)
-    // La repetición pide confirmación: se acepta para completar el sorteo.
-    page.on('dialog', (dialog) => void dialog.accept())
-
+    // La repetición pide confirmación (diálogo in-app): se acepta para completar el sorteo.
     await page.goto(`/admin/events/${eventId}`)
     await waitForHydration(page)
 
@@ -204,6 +202,9 @@ test.describe('motor de sorteo', () => {
     await expect(button).toBeVisible()
     await expect(button).toBeEnabled()
     await button.click()
+
+    // Aceptar el diálogo de confirmación in-app.
+    await page.getByTestId('confirm-dialog-confirm').click()
 
     // La ejecución cruza la red (Supabase + transacción): el panel tarda.
     await expect(page.getByTestId('draw-result')).toBeVisible({ timeout: 30_000 })

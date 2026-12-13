@@ -171,7 +171,7 @@ do $$
 begin
   if exists (select 1 from auth.users where id = 'dd9cfec2-0970-464e-ab3c-b14b8afb45b0') then
     insert into public.profiles (id, username, display_name, account_type, status, family_id)
-    values ('dd9cfec2-0970-464e-ab3c-b14b8afb45b0', 'admin', 'Administrador', 'admin', 'active', null)
+    values ('', 'admin', 'Administrador', 'admin', 'active', null)
     on conflict (id) do nothing;
   end if;
 end $$;

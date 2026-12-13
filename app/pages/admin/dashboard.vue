@@ -13,9 +13,17 @@ import {
   Sparkles,
   TreePine,
   Users,
+  Plus,
+  Settings,
+  RefreshCw,
+  Zap,
+  Eye,
+  Play,
 } from "@lucide/vue";
 import { useAdmin } from "../../composables/useAdmin";
 import type { DashboardSummary } from "../../../shared/types/admin";
+import { auditActionLabel } from "../../../shared/utils/labels";
+import EventStepper from "../../components/EventStepper.vue";
 
 useHead({ title: "Panel de administración" });
 
@@ -69,6 +77,16 @@ const kpiCards = computed(() => [
     iconBox: "bg-teal-50 text-teal-700 ring-teal-600/15",
   },
 ]);
+
+// Acciones rápidas
+const quickActions = [
+  { label: 'Nueva familia', icon: Users, to: '/admin/families', color: 'from-emerald-600 to-emerald-400', bg: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15' },
+  { label: 'Nuevo participante', icon: Plus, to: '/admin/users', color: 'from-red-700 to-red-500', bg: 'bg-red-50 text-red-700 ring-red-600/15' },
+  { label: 'Nuevo evento', icon: Calendar, to: '/admin/events', color: 'from-emerald-700 via-teal-600 to-amber-400', bg: 'bg-teal-50 text-teal-700 ring-teal-600/15' },
+  { label: 'Ejecutar sorteo', icon: Zap, to: '/admin/events', color: 'from-amber-500 to-amber-300', bg: 'bg-amber-50 text-amber-700 ring-amber-600/20' },
+  { label: 'Ver auditoría', icon: History, to: '/admin/audit', color: 'from-emerald-700 to-amber-400', bg: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15' },
+  { label: 'Configuración', icon: Settings, to: '/admin', color: 'from-slate-600 to-slate-400', bg: 'bg-slate-50 text-slate-700 ring-slate-600/15' },
+];
 </script>
 
 <template>
@@ -122,6 +140,40 @@ const kpiCards = computed(() => [
     <AppAlert v-if="error" variant="error" title="No se pudo cargar el panel">
       {{ error.message }}
     </AppAlert>
+
+    <!-- Acciones rápidas -->
+    <section
+      v-if="!loading && summary"
+      class="stagger-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+      aria-label="Acciones rápidas"
+    >
+      <NuxtLink
+        v-for="action in quickActions"
+        :key="action.label"
+        :to="action.to"
+        class="group relative overflow-hidden rounded-2xl border border-emerald-900/10 bg-white/95 p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-emerald-300/50"
+      >
+        <div
+          aria-hidden="true"
+          class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r"
+          :class="action.color"
+        />
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              {{ action.label }}
+            </p>
+            <p class="mt-1 text-sm font-medium text-slate-700">Ir al módulo</p>
+          </div>
+          <span
+            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ring-1 transition-transform duration-200 group-hover:scale-110"
+            :class="action.bg"
+          >
+            <component :is="action.icon" class="size-5" aria-hidden="true" />
+          </span>
+        </div>
+      </NuxtLink>
+    </section>
 
     <!-- Métricas principales (KPIs) -->
     <section
@@ -209,17 +261,13 @@ const kpiCards = computed(() => [
             :key="status"
             class="rounded-xl border border-emerald-900/10 bg-gradient-to-b from-slate-50/90 to-emerald-50/30 p-3.5 transition-colors hover:border-emerald-600/30"
           >
-            <p
-              class="text-[11px] font-semibold uppercase tracking-wider text-slate-500"
-            >
-              {{ status }}
-            </p>
+            <StatusBadge kind="event" :value="status" class="block text-left text-sm font-semibold uppercase tracking-wider text-slate-500" />
             <p class="mt-1 text-2xl font-bold text-slate-900">{{ count }}</p>
           </div>
         </div>
       </article>
 
-      <!-- Último evento -->
+      <!-- Último evento con stepper y resumen de sorteo -->
       <article
         v-if="summary.latestEvent"
         class="stagger-3 relative overflow-hidden rounded-2xl border border-red-900/10 bg-white/95 p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-6"
@@ -248,44 +296,62 @@ const kpiCards = computed(() => [
           </NuxtLink>
         </div>
 
-        <dl class="space-y-2.5 text-sm">
-          <div
-            class="flex items-center justify-between gap-4 border-b border-slate-100 pb-2"
-          >
+        <dl class="space-y-2.5 text-sm mb-4">
+          <div class="flex items-center justify-between gap-4 border-b border-slate-100 pb-2">
             <dt class="text-slate-500">Nombre</dt>
-            <dd class="font-semibold text-slate-900">
-              {{ summary.latestEvent.name }}
-            </dd>
+            <dd class="font-semibold text-slate-900">{{ summary.latestEvent.name }}</dd>
           </div>
-          <div
-            class="flex items-center justify-between gap-4 border-b border-slate-100 pb-2"
-          >
+          <div class="flex items-center justify-between gap-4 border-b border-slate-100 pb-2">
             <dt class="text-slate-500">Año</dt>
-            <dd class="font-medium text-slate-900">
-              {{ summary.latestEvent.year }}
-            </dd>
+            <dd class="font-medium text-slate-900">{{ summary.latestEvent.year }}</dd>
           </div>
-          <div
-            class="flex items-center justify-between gap-4 border-b border-slate-100 pb-2"
-          >
+          <div class="flex items-center justify-between gap-4 border-b border-slate-100 pb-2">
             <dt class="text-slate-500">Estado</dt>
-            <dd>
-              <span
-                class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-emerald-800 ring-1 ring-emerald-600/20"
-              >
-                {{ summary.latestEvent.status }}
-              </span>
-            </dd>
+            <dd><StatusBadge kind="event" :value="summary.latestEvent.status" /></dd>
           </div>
           <div class="flex items-center justify-between gap-4">
             <dt class="text-slate-500">Inscritos</dt>
-            <dd
-              class="rounded-md bg-amber-50 px-2 py-0.5 font-mono text-xs font-semibold text-amber-900 ring-1 ring-amber-500/25"
-            >
+            <dd class="rounded-md bg-amber-50 px-2 py-0.5 font-mono text-xs font-semibold text-amber-900 ring-1 ring-amber-500/25">
               {{ summary.latestEvent.memberCount }}
             </dd>
           </div>
         </dl>
+
+        <!-- Stepper de evento -->
+        <div class="mb-4 p-4 rounded-xl bg-slate-50/50 border border-slate-200/50">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Progreso del evento</p>
+          <EventStepper :current-status="summary.latestEvent.status" />
+        </div>
+
+        <!-- Resumen de sorteo si hay ejecución actual -->
+        <div v-if="summary.latestEvent.status !== 'draft' && summary.latestEvent.status !== 'cancelled'" class="p-4 rounded-xl bg-emerald-50/30 border border-emerald-200/50">
+          <p class="text-xs font-semibold uppercase tracking-wider text-emerald-700 mb-2">Resumen de sorteo</p>
+          <div class="grid gap-2 sm:grid-cols-3 text-sm">
+            <div class="flex items-center gap-2">
+              <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700"><Play class="size-4" /></span>
+              <div>
+                <p class="text-xs text-emerald-600">Estado</p>
+                <p class="font-medium text-emerald-800">{{ summary.latestEvent.status === 'ready' ? 'Listo para sortear' : summary.latestEvent.status === 'drawn' ? 'Sorteo realizado' : 'Presentación en curso' }}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><Eye class="size-4" /></span>
+              <div>
+                <p class="text-xs text-emerald-600">Inscritos</p>
+                <p class="font-medium text-emerald-800">{{ summary.latestEvent.memberCount }}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <NuxtLink
+                :to="`/admin/events/${summary.latestEvent.id}`"
+                class="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition-colors"
+                aria-label="Gestionar sorteo"
+              >
+                <Settings class="size-4" />
+              </NuxtLink>
+            </div>
+          </div>
+        </div>
       </article>
 
       <!-- Auditoría reciente -->
@@ -338,11 +404,7 @@ const kpiCards = computed(() => [
             :key="entry.createdAt"
             class="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5 last:border-0 last:pb-0"
           >
-            <span
-              class="rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-xs font-medium text-emerald-800 ring-1 ring-emerald-600/15"
-            >
-              {{ entry.action }}
-            </span>
+            <StatusBadge kind="audit" :value="entry.action" />
             <span class="shrink-0 text-xs text-slate-500">
               {{ new Date(entry.createdAt).toLocaleString() }}
             </span>

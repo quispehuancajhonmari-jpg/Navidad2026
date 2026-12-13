@@ -287,11 +287,11 @@ test.describe('revelación individual', () => {
       timeout: 30_000,
     })
 
-    // Quedan participantes sin revelar: el cierre pide confirmación.
-    adminPage.on('dialog', (dialog) => void dialog.accept())
+    // Quedan participantes sin revelar: el cierre pide confirmación (diálogo in-app).
     await adminPage.getByTestId('finish-presentation').click()
+    await adminPage.getByTestId('confirm-dialog-confirm').click()
 
-    await expect(adminPage.getByTestId('event-status')).toHaveText('finished', {
+    await expect(adminPage.getByTestId('event-status')).toHaveAttribute('data-status', 'finished', {
       timeout: 30_000,
     })
   })

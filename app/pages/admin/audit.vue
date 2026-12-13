@@ -1,16 +1,37 @@
 <script setup lang="ts">
 definePageMeta({ middleware: ['admin'] })
-import { computed, ref } from 'vue'
-import { RefreshCw, ScrollText } from '@lucide/vue'
-import { useAdmin } from '../../composables/useAdmin'
+import { computed, ref, watch } from 'vue'
+import { RefreshCw, ScrollText, Filter, X } from '@lucide/vue'
+import {
+  auditActionLabel,
+  entityTypeLabel,
+  formatAuditMetadata,
+  AUDIT_ACTION_LABELS,
+  ENTITY_TYPE_LABELS,
+} from '#shared/utils/labels'
+import { useAdmin } from '~/composables/useAdmin'
+import AdminSearch from '~/components/AdminSearch.vue'
+import AdminSkeleton from '~/components/AdminSkeleton.vue'
 
 useHead({ title: 'Auditoría' })
 
 const { auditLog } = useAdmin()
 const limit = ref('50')
-const entityType = ref('')
+const actionFilter = ref('')
+const entityTypeFilter = ref('')
+const dateFrom = ref('')
+const dateTo = ref('')
 
-const auditData = await useAsyncData('admin-audit', () => auditLog({ limit: limit.value }))
+const queryParams = computed(() => {
+  const params: Record<string, string> = { limit: limit.value }
+  if (actionFilter.value) params.action = actionFilter.value
+  if (entityTypeFilter.value) params.entityType = entityTypeFilter.value
+  if (dateFrom.value) params.dateFrom = dateFrom.value
+  if (dateTo.value) params.dateTo = dateTo.value
+  return params
+})
+
+const auditData = await useAsyncData('admin-audit', () => auditLog(queryParams.value))
 const entries = computed(() => auditData.data.value?.entries ?? [])
 const total = computed(() => auditData.data.value?.total ?? 0)
 const available = computed(() => auditData.data.value?.available ?? false)
@@ -20,11 +41,19 @@ async function onRefresh() {
   await auditData.refresh()
 }
 
-function formatMetadata(metadata: Record<string, unknown>): string {
-  const entries = Object.entries(metadata ?? {})
-  if (entries.length === 0) return '—'
-  return entries.map(([key, value]) => `${key}=${String(value)}`).join(', ')
+function clearFilters() {
+  actionFilter.value = ''
+  entityTypeFilter.value = ''
+  dateFrom.value = ''
+  dateTo.value = ''
 }
+
+const uniqueActions = computed(() => [...new Set(entries.value.map((e) => e.action))].sort())
+const uniqueEntityTypes = computed(() => [...new Set(entries.value.map((e) => e.entityType))].sort())
+
+const hasActiveFilters = computed(
+  () => actionFilter.value || entityTypeFilter.value || dateFrom.value || dateTo.value,
+)
 </script>
 
 <template>
@@ -63,6 +92,48 @@ function formatMetadata(metadata: Record<string, unknown>): string {
     >
       <div aria-hidden="true" class="candy-stripe h-1.5 w-full" />
 
+      <!-- Filtros -->
+      <div class="border-b border-slate-100 p-4 space-y-4">
+        <div class="flex flex-wrap items-center gap-4">
+          <AdminSearch
+            v-model="actionFilter"
+            placeholder="Filtrar por acción…"
+            class="w-64"
+          />
+          <AdminSearch
+            v-model="entityTypeFilter"
+            placeholder="Filtrar por entidad…"
+            class="w-64"
+          />
+          <div class="flex items-center gap-2">
+            <label for="date-from" class="sr-only">Desde</label>
+            <input
+              id="date-from"
+              type="date"
+              v-model="dateFrom"
+              class="rounded-xl border border-slate-300/90 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 w-40"
+            />
+            <label for="date-to" class="sr-only">Hasta</label>
+            <input
+              id="date-to"
+              type="date"
+              v-model="dateTo"
+              class="rounded-xl border border-slate-300/90 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 w-40"
+            />
+          </div>
+          <AppButton
+            v-if="hasActiveFilters"
+            variant="ghost"
+            size="sm"
+            @click="clearFilters"
+            class="ml-auto"
+          >
+            <X class="size-3.5 mr-1.5" aria-hidden="true" />
+            Limpiar filtros
+          </AppButton>
+        </div>
+      </div>
+
       <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
         <div class="flex items-center gap-2.5">
           <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-700 ring-1 ring-amber-600/20">
@@ -74,10 +145,12 @@ function formatMetadata(metadata: Record<string, unknown>): string {
         </div>
       </div>
 
-      <div v-if="entries.length === 0" class="p-5">
+      <AdminSkeleton v-if="auditData.pending.value" :rows="5" variant="table" />
+
+      <div v-else-if="entries.length === 0" class="p-5">
         <EmptyState
           title="Sin acciones registradas"
-          description="Las acciones administrativas aparecerán aquí en cuanto se ejecuten."
+          :description="hasActiveFilters ? 'Prueba a ajustar los filtros.' : 'Las acciones administrativas aparecerán aquí en cuanto se ejecuten.'"
         />
       </div>
 
@@ -99,15 +172,13 @@ function formatMetadata(metadata: Record<string, unknown>): string {
                   {{ new Date(entry.createdAt).toLocaleString() }}
                 </td>
                 <td class="px-5 py-3.5">
-                  <span class="rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-xs font-medium text-emerald-800 ring-1 ring-emerald-600/15">
-                    {{ entry.action }}
-                  </span>
+                  <StatusBadge kind="audit" :value="entry.action" />
                 </td>
                 <td class="px-5 py-3.5 text-xs text-slate-500">
-                  <span class="font-medium text-slate-700">{{ entry.entityType }}</span>
+                  <span class="font-medium text-slate-700">{{ entityTypeLabel(entry.entityType) }}</span>
                   <span v-if="entry.entityId" class="ml-1 font-mono text-[10px] text-slate-400">{{ entry.entityId.slice(0, 8) }}</span>
                 </td>
-                <td class="px-5 py-3.5 text-xs text-slate-600">{{ formatMetadata(entry.metadata) }}</td>
+                <td class="px-5 py-3.5 text-xs text-slate-600">{{ formatAuditMetadata(entry.metadata) }}</td>
               </tr>
             </tbody>
           </table>
@@ -116,16 +187,14 @@ function formatMetadata(metadata: Record<string, unknown>): string {
         <ul class="divide-y divide-slate-100 sm:hidden">
           <li v-for="entry in entries" :key="entry.id" class="space-y-2 p-4 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="rounded-md bg-emerald-50 px-2 py-0.5 font-mono font-medium text-emerald-800 ring-1 ring-emerald-600/15">
-                {{ entry.action }}
-              </span>
+              <StatusBadge kind="audit" :value="entry.action" />
               <span class="text-slate-500">{{ new Date(entry.createdAt).toLocaleString() }}</span>
             </div>
             <p class="text-slate-500">
-              <span class="font-medium text-slate-700">{{ entry.entityType }}</span>
+              <span class="font-medium text-slate-700">{{ entityTypeLabel(entry.entityType) }}</span>
               <span v-if="entry.entityId" class="ml-1 font-mono text-[10px] text-slate-400">{{ entry.entityId.slice(0, 8) }}</span>
             </p>
-            <p class="break-words text-slate-600">{{ formatMetadata(entry.metadata) }}</p>
+            <p class="break-words text-slate-600">{{ formatAuditMetadata(entry.metadata) }}</p>
           </li>
         </ul>
       </div>

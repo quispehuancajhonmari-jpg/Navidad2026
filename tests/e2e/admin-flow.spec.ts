@@ -185,8 +185,11 @@ test.describe('módulos administrativos', () => {
     await page.goto(`/admin/events/${uiEventId}`)
     await waitForHydration(page)
 
-    await page.getByRole('button', { name: 'ready', exact: true }).click()
-    await expect(page.getByTestId('event-status')).toHaveText('ready', { timeout: 30_000 })
+    await page.getByRole('button', { name: 'Marcar como listo', exact: true }).click()
+    await expect(page.getByTestId('event-status')).toHaveAttribute(
+      'data-status',
+      'ready',
+    )
   })
 
   test('la auditoría registra las acciones administrativas', async ({ page }) => {
@@ -195,8 +198,8 @@ test.describe('módulos administrativos', () => {
     await waitForHydration(page)
 
     await expect(page.getByRole('heading', { name: 'Auditoría' })).toBeVisible()
-    await expect(page.getByText('family.create').first()).toBeVisible()
-    await expect(page.getByText('event.create').first()).toBeVisible()
-    await expect(page.getByText('enrollment.bulk').first()).toBeVisible()
+    await expect(page.getByText('Familia creada').first()).toBeVisible()
+    await expect(page.getByText('Evento creado').first()).toBeVisible()
+    await expect(page.getByText('Inscripción en bloque').first()).toBeVisible()
   })
 })

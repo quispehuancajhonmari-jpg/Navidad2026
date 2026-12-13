@@ -100,7 +100,7 @@ const fairyLights = [
             to="/"
             :aria-current="route.path === '/' ? 'page' : undefined"
             active-class="!bg-white/15 !text-amber-200 ring-1 ring-amber-300/30"
-            class="whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-medium text-emerald-50/90 transition-all duration-200 hover:bg-white/10 hover:text-white sm:px-3 sm:text-sm"
+            class="whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-medium text-emerald-50/90 transition-all duration-200 hover:-translate-y-px hover:bg-white/10 hover:text-white active:translate-y-0 active:scale-[0.97] sm:px-3 sm:text-sm"
           >
             Inicio
           </NuxtLink>
@@ -110,7 +110,7 @@ const fairyLights = [
             to="/admin/dashboard"
             :aria-current="isAdminRoute ? 'page' : undefined"
             :class="[
-              'whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-medium transition-all duration-200 sm:px-3 sm:text-sm',
+              'whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-medium transition-all duration-200 hover:-translate-y-px active:translate-y-0 active:scale-[0.97] sm:px-3 sm:text-sm',
               isAdminRoute
                 ? 'bg-white/15 text-amber-200 ring-1 ring-amber-300/30'
                 : 'text-emerald-50/90 hover:bg-white/10 hover:text-white',

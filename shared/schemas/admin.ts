@@ -15,10 +15,25 @@ const nonEmptyPatch = <T extends z.ZodRawShape>(schema: z.ZodObject<T>) =>
 export const familyCreateSchema = z.object({
   name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(500).nullable().optional(),
+  password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').max(100),
+  confirmPassword: z.string(),
+}).refine((data) => data.password === data.confirmPassword, {
+  message: 'Las contraseñas no coinciden',
+  path: ['confirmPassword'],
 })
 export type FamilyCreateInput = z.infer<typeof familyCreateSchema>
 
-export const familyUpdateSchema = nonEmptyPatch(familyCreateSchema.partial())
+export const familyUpdateSchema = nonEmptyPatch(
+  z.object({
+    name: z.string().trim().min(1).max(120).optional(),
+    description: z.string().trim().max(500).nullable().optional(),
+    password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').max(100).optional(),
+    confirmPassword: z.string().optional(),
+  }).refine((data) => !data.password || data.password === data.confirmPassword, {
+    message: 'Las contraseñas no coinciden',
+    path: ['confirmPassword'],
+  }),
+)
 export type FamilyUpdateInput = z.infer<typeof familyUpdateSchema>
 
 /**
@@ -36,7 +51,7 @@ export const adminUserProvisionSchema = z.object({
     .max(120, 'El nombre no puede superar los 120 caracteres'),
   accountType: z.enum(['admin', 'participant']),
   familyId: z.string().uuid('La familia no es válida').optional(),
-  password: passwordSchema,
+  password: passwordSchema.optional(),
 })
 export type AdminUserProvisionInput = z.infer<typeof adminUserProvisionSchema>
 
@@ -94,6 +109,9 @@ export const auditListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
   entityType: z.string().trim().min(1).max(60).optional(),
   entityId: z.string().uuid().optional(),
+  action: z.string().trim().min(1).max(60).optional(),
+  dateFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  dateTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 })
 export type AuditListQuery = z.infer<typeof auditListQuerySchema>
 

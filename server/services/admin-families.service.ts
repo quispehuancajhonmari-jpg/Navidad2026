@@ -35,7 +35,7 @@ export async function createFamily(event: H3Event, input: unknown) {
   const actor = await requireAdminUser(event)
   const data = parseInput(familyCreateSchema, input)
   const admin = useSupabaseAdmin(event)
-  const row = await createFamilyRecord(admin, data)
+  const row = await createFamilyRecord(admin, data, actor.id)
   await recordAdminAction(event, actor, {
     action: 'family.create',
     entityType: 'family',
@@ -49,7 +49,7 @@ export async function updateFamily(event: H3Event, familyId: string, input: unkn
   const actor = await requireAdminUser(event)
   const data = parseInput(familyUpdateSchema, input)
   const admin = useSupabaseAdmin(event)
-  const row = await updateFamilyRecord(admin, familyId, data)
+  const row = await updateFamilyRecord(admin, familyId, data, actor.id)
   await recordAdminAction(event, actor, {
     action: 'family.update',
     entityType: 'family',

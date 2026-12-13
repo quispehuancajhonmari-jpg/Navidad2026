@@ -2,12 +2,22 @@
 definePageMeta({ middleware: ['admin'] })
 import { computed, ref } from 'vue'
 import { Calendar, Users, List, RefreshCw, Trash2, Sparkles, TriangleAlert } from '@lucide/vue'
-import { useAdmin } from '../../../../composables/useAdmin'
-import { useFormErrors } from '../../../../composables/useFormErrors'
+import { useAdmin } from '~/composables/useAdmin'
+import { useConfirm } from '~/composables/useConfirm'
+import { useFormErrors } from '~/composables/useFormErrors'
+import { useToast } from '~/composables/useToast'
 import { useRoute } from '#app'
-import type { EnrollmentSummary } from '../../../../../shared/types/admin'
-import type { GenderCategory, MembershipStatus } from '../../../../../shared/types/domain'
-import type { DrawExecutionSummary } from '../../../../../shared/types/draw'
+import { apiErrorMessage } from '#shared/utils/api-error'
+import {
+  auditActionLabel,
+  eventStatusActionLabel,
+  formatAuditMetadata,
+  statusLabel,
+} from '#shared/utils/labels'
+import type { EnrollmentSummary } from '#shared/types/admin'
+import type { EventStatus, GenderCategory, MembershipStatus } from '#shared/types/domain'
+import type { DrawExecutionSummary } from '#shared/types/draw'
+import EventStepper from '~/components/EventStepper.vue'
 
 useHead({ title: 'Evento' })
 
@@ -31,11 +41,27 @@ const {
   startPresentation,
   finishPresentation,
 } = useAdmin()
+const confirm = useConfirm()
+const toast = useToast()
 
 const eventData = await useAsyncData(`admin-event-${eventId}`, () => getEvent(eventId))
 const event = computed(() => eventData.data.value?.event)
-const loading = eventData.pending.value
-const error = eventData.error.value
+const loading = computed(() => eventData.pending.value)
+const loadError = computed(() => eventData.error.value)
+const refreshing = ref(false)
+
+const errorMessage = computed(() =>
+  loadError.value ? apiErrorMessage(loadError.value, 'No se pudo cargar el evento') : '',
+)
+
+async function reloadEvent() {
+  refreshing.value = true
+  try {
+    await eventData.refresh()
+  } finally {
+    refreshing.value = false
+  }
+}
 
 const enrollmentsData = await useAsyncData(`admin-enrollments-${eventId}`, () => listEnrollments(eventId))
 const enrollments = computed(
@@ -114,10 +140,10 @@ async function onStartPresentation() {
   startingPresentation.value = true
   try {
     await startPresentation(eventId)
+    toast.success('Presentación iniciada.')
     await Promise.all([presentationData.refresh(), eventData.refresh()])
-  } catch (e: any) {
-    presentationError.value =
-      e?.data?.message || e?.statusMessage || 'No se pudo iniciar la presentación'
+  } catch (e: unknown) {
+    presentationError.value = apiErrorMessage(e, 'No se pudo iniciar la presentación')
   } finally {
     startingPresentation.value = false
   }
@@ -128,11 +154,14 @@ async function onFinishPresentation() {
   const pending = notRevealedCount.value
   let force = false
   if (pending > 0) {
-    const confirmed = confirm(
-      `Quedan ${pending} participante(s) sin revelar su resultado.\n\n` +
+    const confirmed = await confirm.ask({
+      title: 'Finalizar evento',
+      message:
+        `Quedan ${pending} participante(s) sin revelar su resultado.\n\n` +
         'Si finalizas el evento ahora, esa parte del sorteo se queda sin revelar.\n\n' +
         '¿Quieres finalizar de todos modos?',
-    )
+      confirmLabel: 'Finalizar evento',
+    })
     if (!confirmed) return
     force = true
   }
@@ -140,10 +169,10 @@ async function onFinishPresentation() {
   finishingPresentation.value = true
   try {
     await finishPresentation(eventId, force)
+    toast.success('Evento finalizado.')
     await Promise.all([presentationData.refresh(), eventData.refresh()])
-  } catch (e: any) {
-    presentationError.value =
-      e?.data?.message || e?.statusMessage || 'No se pudo finalizar el evento'
+  } catch (e: unknown) {
+    presentationError.value = apiErrorMessage(e, 'No se pudo finalizar el evento')
   } finally {
     finishingPresentation.value = false
   }
@@ -162,14 +191,15 @@ const canDraw = computed(
 async function onExecuteDraw() {
   drawError.value = ''
   const isRepeat = executions.value.length > 0
-  if (
-    isRepeat &&
-    !confirm(
-      'El evento ya tiene sorteos ejecutados. Una nueva ejecución reemplaza a la vigente ' +
+  if (isRepeat) {
+    const confirmed = await confirm.ask({
+      title: 'Repetir sorteo',
+      message:
+        'El evento ya tiene sorteos ejecutados. Una nueva ejecución reemplaza a la vigente ' +
         '(la anterior se conserva en el historial).\n\n¿Quieres continuar?',
-    )
-  ) {
-    return
+      confirmLabel: 'Ejecutar sorteo',
+    })
+    if (!confirmed) return
   }
 
   drawing.value = true
@@ -178,9 +208,10 @@ async function onExecuteDraw() {
     const idempotencyKey = crypto.randomUUID()
     const response = await executeDraw(eventId, idempotencyKey)
     drawResult.value = response.execution
+    toast.success('Sorteo ejecutado.')
     await Promise.all([eventData.refresh(), historyData.refresh(), enrollmentsData.refresh()])
-  } catch (e: any) {
-    drawError.value = e?.data?.message || e?.statusMessage || 'No se pudo ejecutar el sorteo'
+  } catch (e: unknown) {
+    drawError.value = apiErrorMessage(e, 'No se pudo ejecutar el sorteo')
   } finally {
     drawing.value = false
   }
@@ -198,8 +229,9 @@ async function onUpdateEvent() {
       budget: editBudget.value ? Number(editBudget.value) : null,
     })
     editing.value = false
+    toast.success('Evento actualizado.')
     await eventData.refresh()
-  } catch (e: any) {
+  } catch (e: unknown) {
     editError.value = editErrors.setError(e, 'No se pudo actualizar el evento')
   } finally {
     saving.value = false
@@ -207,26 +239,36 @@ async function onUpdateEvent() {
 }
 
 async function onDelete() {
-  if (!confirm(`¿Eliminar el evento "${event.value?.name}"?`)) return
+  const confirmed = await confirm.ask({
+    title: 'Eliminar evento',
+    message: `¿Eliminar el evento "${event.value?.name ?? ''}"?`,
+    confirmLabel: 'Eliminar evento',
+  })
+  if (!confirmed) return
+
   deleteLoading.value = true
   try {
     await deleteEvent(eventId)
+    toast.success('Evento eliminado.')
     await navigateTo('/admin/events')
-  } catch (e: any) {
-    alert(e?.data?.message || e?.statusMessage || 'No se pudo eliminar el evento')
+  } catch (e: unknown) {
+    toast.error(apiErrorMessage(e, 'No se pudo eliminar el evento'))
   } finally {
     deleteLoading.value = false
   }
 }
 
-async function onSetStatus(status: string) {
+async function onSetStatus(status: EventStatus) {
   statusLoading.value = status
   try {
     await setEventStatus(eventId, status)
+    toast.success(eventStatusActionLabel(status))
     await eventData.refresh()
     await enrollmentsData.refresh()
-  } catch (e: any) {
-    alert(e?.data?.message || e?.statusMessage || `No se pudo cambiar el estado a ${status}`)
+  } catch (e: unknown) {
+    toast.error(
+      apiErrorMessage(e, `No se pudo cambiar el estado a ${statusLabel('event', status).label}`),
+    )
   } finally {
     statusLoading.value = ''
   }
@@ -244,11 +286,12 @@ async function onAddEnrollment() {
     newUserId.value = ''
     newDisplayName.value = ''
     newGender.value = 'neutral'
+    toast.success('Participante inscrito.')
     await enrollmentsData.refresh()
     await availableData.refresh()
     await eventData.refresh()
-  } catch (e: any) {
-    addError.value = e?.data?.message || e?.statusMessage || 'No se pudo inscribir al participante'
+  } catch (e: unknown) {
+    addError.value = apiErrorMessage(e, 'No se pudo inscribir al participante')
   } finally {
     adding.value = false
   }
@@ -262,11 +305,12 @@ async function onBulkEnroll() {
       familyId: bulkFamilyId.value || undefined,
       genderCategory: bulkGender.value,
     })
+    toast.success('Inscripción en bloque completada.')
     await enrollmentsData.refresh()
     await availableData.refresh()
     await eventData.refresh()
-  } catch (e: any) {
-    bulkError.value = e?.data?.message || e?.statusMessage || 'No se pudo inscribir en bloque'
+  } catch (e: unknown) {
+    bulkError.value = apiErrorMessage(e, 'No se pudo inscribir en bloque')
   } finally {
     bulking.value = false
   }
@@ -293,9 +337,10 @@ async function onUpdateEnrollment() {
       membershipStatus: editEnrollmentStatus.value as MembershipStatus,
     })
     editingEnrollmentId.value = null
+    toast.success('Inscripción actualizada.')
     await enrollmentsData.refresh()
     await eventData.refresh()
-  } catch (e: any) {
+  } catch (e: unknown) {
     enrollmentEditError.value = enrollmentEditErrors.setError(
       e,
       'No se pudo actualizar la inscripción',
@@ -306,21 +351,28 @@ async function onUpdateEnrollment() {
 }
 
 async function onRemoveEnrollment(member: EnrollmentSummary) {
-  if (!confirm(`¿Eliminar la inscripción de ${member.displayNameSnapshot}?`)) return
+  const confirmed = await confirm.ask({
+    title: 'Eliminar inscripción',
+    message: `¿Eliminar la inscripción de ${member.displayNameSnapshot}?`,
+    confirmLabel: 'Eliminar inscripción',
+  })
+  if (!confirmed) return
+
   try {
     await removeEnrollment(eventId, member.id)
+    toast.success('Inscripción eliminada.')
     if (editingEnrollmentId.value === member.id) editingEnrollmentId.value = null
     await enrollmentsData.refresh()
     await availableData.refresh()
     await eventData.refresh()
-  } catch (e: any) {
-    alert(e?.data?.message || e?.statusMessage || 'No se pudo eliminar la inscripción')
+  } catch (e: unknown) {
+    toast.error(apiErrorMessage(e, 'No se pudo eliminar la inscripción'))
   }
 }
 
 const statusOptions = computed(() => {
   const current = event.value?.status ?? 'draft'
-  const map: Record<string, string[]> = {
+  const map: Record<EventStatus, EventStatus[]> = {
     draft: ['ready', 'cancelled'],
     ready: ['draft', 'drawn', 'cancelled'],
     drawn: ['ready', 'active', 'cancelled'],
@@ -333,6 +385,20 @@ const statusOptions = computed(() => {
 </script>
 
 <template>
+  <!-- El error vive fuera del v-if de los datos: si la carga falla, la página no queda en blanco. -->
+  <AppAlert v-if="errorMessage" variant="error" title="No se pudo cargar el evento">
+    <p>{{ errorMessage }}</p>
+    <AppButton
+      class="mt-3"
+      variant="secondary"
+      size="sm"
+      :loading="refreshing"
+      @click="reloadEvent"
+    >
+      Reintentar
+    </AppButton>
+  </AppAlert>
+
   <div v-if="!loading && event" class="space-y-6">
     <PageHeader
       badge="Detalle de evento"
@@ -342,8 +408,6 @@ const statusOptions = computed(() => {
       back-to="/admin/events"
       back-label="Volver a eventos"
     />
-
-    <AppAlert v-if="error" variant="error" title="Error">{{ error.message }}</AppAlert>
 
     <section class="stagger-2 relative overflow-hidden rounded-2xl border border-emerald-900/10 bg-white/95 p-5 shadow-sm sm:p-6">
       <div aria-hidden="true" class="candy-stripe absolute inset-x-0 top-0 h-1.5" />
@@ -388,10 +452,11 @@ const statusOptions = computed(() => {
         <div class="rounded-xl border border-emerald-900/10 bg-slate-50/70 p-3.5 sm:col-span-2">
           <dt class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Estado</dt>
           <div class="mt-1.5 flex flex-wrap items-center gap-2">
-            <span
-              class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-emerald-800 ring-1 ring-emerald-600/20"
+            <StatusBadge
+              kind="event"
+              :value="event.status"
               data-testid="event-status"
-            >{{ event.status }}</span>
+            />
             <div class="flex flex-wrap gap-1.5">
               <button
                 v-for="s in statusOptions"
@@ -401,11 +466,20 @@ const statusOptions = computed(() => {
                 class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 shadow-xs transition hover:border-emerald-300 hover:bg-emerald-50 disabled:opacity-50"
                 @click="onSetStatus(s)"
               >
-                {{ s }}
+                {{ eventStatusActionLabel(s) }}
               </button>
             </div>
           </div>
         </div>
+
+        <!-- Stepper de progreso del evento -->
+        <div class="sm:col-span-2">
+          <dt class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Progreso</dt>
+          <div class="mt-1.5">
+            <EventStepper :current-status="event.status" clickable :on-status-click="onSetStatus" />
+          </div>
+        </div>
+
         <div class="rounded-xl border border-emerald-900/10 bg-slate-50/70 p-3.5">
           <dt class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Inscritos</dt>
           <dd class="mt-1.5 font-mono text-lg font-bold text-slate-900" data-testid="event-member-count">
@@ -606,20 +680,7 @@ const statusOptions = computed(() => {
               <tr v-for="participant in presentation.participants" :key="participant.memberId" data-testid="presentation-row">
                 <td class="px-4 py-3 font-medium text-slate-900">{{ participant.displayName }}</td>
                 <td class="px-4 py-3">
-                  <span
-                    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize"
-                    :class="
-                      participant.status === 'revealed'
-                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/15'
-                        : participant.status === 'spinning'
-                          ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-600/15'
-                          : participant.status === 'ready'
-                            ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-600/15'
-                            : 'bg-slate-100 text-slate-500'
-                    "
-                  >
-                    {{ participant.status }}
-                  </span>
+                  <StatusBadge kind="presentation" :value="participant.status" />
                 </td>
                 <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-500">{{ participant.startedAt || '—' }}</td>
                 <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-500">{{ participant.completedAt || '—' }}</td>
@@ -632,20 +693,7 @@ const statusOptions = computed(() => {
           <li v-for="participant in presentation.participants" :key="participant.memberId" class="space-y-1.5 p-4">
             <div class="flex items-center justify-between gap-3">
               <p class="font-semibold text-slate-900">{{ participant.displayName }}</p>
-              <span
-                class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize"
-                :class="
-                  participant.status === 'revealed'
-                    ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/15'
-                    : participant.status === 'spinning'
-                      ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-600/15'
-                      : participant.status === 'ready'
-                        ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-600/15'
-                        : 'bg-slate-100 text-slate-500'
-                "
-              >
-                {{ participant.status }}
-              </span>
+              <StatusBadge kind="presentation" :value="participant.status" />
             </div>
             <p class="text-xs text-slate-500">Iniciado: {{ participant.startedAt || '—' }}</p>
             <p class="text-xs text-slate-500">Revelado: {{ participant.completedAt || '—' }}</p>
@@ -802,18 +850,11 @@ const statusOptions = computed(() => {
               <td class="px-4 py-3 font-medium text-slate-900">{{ member.username }}</td>
               <td class="px-4 py-3 text-slate-600">{{ member.displayNameSnapshot }}</td>
               <td class="px-4 py-3 text-slate-500">{{ member.familyName || '—' }}</td>
-              <td class="px-4 py-3 text-center capitalize text-slate-500">{{ member.genderCategory }}</td>
+              <td class="px-4 py-3 text-center capitalize text-slate-500">
+                <StatusBadge kind="gender" :value="member.genderCategory" />
+              </td>
               <td class="px-4 py-3 text-center">
-                <span
-                  class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                  :class="
-                    member.membershipStatus === 'active'
-                      ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/15'
-                      : 'bg-rose-50 text-rose-700 ring-1 ring-rose-600/15'
-                  "
-                >
-                  {{ member.membershipStatus }}
-                </span>
+                <StatusBadge kind="membership" :value="member.membershipStatus" />
               </td>
               <td class="whitespace-nowrap px-4 py-3 text-right">
                 <AppButton variant="ghost" size="sm" class="mr-1" @click="startEnrollmentEdit(member)">Editar</AppButton>
@@ -834,19 +875,11 @@ const statusOptions = computed(() => {
               <p class="font-semibold text-slate-900">{{ member.username }}</p>
               <p class="mt-0.5 text-xs text-slate-500">{{ member.displayNameSnapshot }}</p>
               <p class="mt-0.5 text-xs text-slate-500">
-                {{ member.familyName || 'Sin familia' }} · <span class="capitalize">{{ member.genderCategory }}</span>
+                {{ member.familyName || 'Sin familia' }} ·
+                <StatusBadge kind="gender" :value="member.genderCategory" />
               </p>
             </div>
-            <span
-              class="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-              :class="
-                member.membershipStatus === 'active'
-                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/15'
-                  : 'bg-rose-50 text-rose-700 ring-1 ring-rose-600/15'
-              "
-            >
-              {{ member.membershipStatus }}
-            </span>
+            <StatusBadge kind="membership" :value="member.membershipStatus" />
           </div>
           <div class="flex items-center justify-end gap-2">
             <AppButton variant="ghost" size="sm" @click="startEnrollmentEdit(member)">Editar</AppButton>
@@ -888,7 +921,9 @@ const statusOptions = computed(() => {
             <tbody class="divide-y divide-slate-100">
               <tr v-for="execution in executions" :key="execution.id" class="transition-colors hover:bg-emerald-50/30">
                 <td class="px-4 py-3 text-center font-mono text-xs text-slate-900">{{ execution.executionNumber }}</td>
-                <td class="px-4 py-3 capitalize text-slate-600">{{ execution.status }}</td>
+                <td class="px-4 py-3 capitalize text-slate-600">
+                  <StatusBadge kind="execution" :value="execution.status" />
+                </td>
                 <td class="whitespace-nowrap px-4 py-3 text-center text-xs text-slate-500">{{ execution.startedAt }}</td>
                 <td class="whitespace-nowrap px-4 py-3 text-center text-xs text-slate-500">{{ execution.completedAt || '—' }}</td>
                 <td class="px-4 py-3 text-center font-mono text-xs text-slate-900">{{ execution.assignmentCount }}</td>
@@ -925,7 +960,9 @@ const statusOptions = computed(() => {
                 {{ execution.isCurrent ? 'Vigente' : 'Histórica' }}
               </span>
             </div>
-            <p class="capitalize text-slate-600">{{ execution.status }}</p>
+            <p class="flex items-center gap-1 text-slate-600">
+              <StatusBadge kind="execution" :value="execution.status" />
+            </p>
             <p class="text-slate-500">Iniciada: {{ execution.startedAt }}</p>
             <p class="text-slate-500">Completada: {{ execution.completedAt || '—' }}</p>
             <p class="text-slate-500">
@@ -943,5 +980,5 @@ const statusOptions = computed(() => {
       <EmptyState v-else title="Sin sorteos ejecutados" description="El historial aparecerá aquí una vez se ejecute el sorteo del evento." />
     </section>
   </div>
-  <LoadingSpinner v-else-if="!error" label="Cargando evento…" />
+  <LoadingSpinner v-else-if="!loadError" label="Cargando evento…" />
 </template>

@@ -4,7 +4,9 @@
        back to the manual steps. -->
   <NuxtPwaManifest />
   <NuxtLayout>
-    <NuxtPage />
+    <NuxtPage :transition="{ name: 'page', mode: 'out-in' }" />
   </NuxtLayout>
   <PwaManager />
+  <AppToast />
+  <AppConfirmDialog />
 </template>

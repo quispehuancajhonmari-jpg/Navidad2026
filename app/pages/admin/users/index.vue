@@ -1,27 +1,60 @@
 <script setup lang="ts">
 definePageMeta({ middleware: ['admin'] })
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { Plus } from '@lucide/vue'
 import { useAdmin } from '../../../composables/useAdmin'
+import { useConfirm } from '../../../composables/useConfirm'
 import { useFormErrors } from '../../../composables/useFormErrors'
+import { useToast } from '../../../composables/useToast'
+import { apiErrorMessage } from '../../../../shared/utils/api-error'
 import { adminUserProvisionSchema } from '../../../../shared/schemas/admin'
+import AdminSearch from '../../../components/AdminSearch.vue'
+import AdminSkeleton from '../../../components/AdminSkeleton.vue'
 
 useHead({ title: 'Participantes' })
 
 const { listUsers, listFamilies, updateUser, deleteUser } = useAdmin()
+const confirm = useConfirm()
+const toast = useToast()
 const usersData = await useAsyncData('admin-users', () => listUsers({ accountType: 'participant' }))
 const users = computed(() => usersData.data.value?.participants ?? [])
-const loading = usersData.pending.value
-const error = usersData.error.value
+const loading = computed(() => usersData.pending.value)
+const error = computed(() => usersData.error.value)
+const refreshing = ref(false)
+
+const errorMessage = computed(() =>
+  error.value ? apiErrorMessage(error.value, 'No se pudieron cargar los participantes') : '',
+)
+
+async function reloadUsers() {
+  refreshing.value = true
+  try {
+    await usersData.refresh()
+  } finally {
+    refreshing.value = false
+  }
+}
 
 const familiesData = await useAsyncData('admin-users-families', () => listFamilies())
 const families = computed(() => familiesData.data.value?.families ?? [])
+
+const searchQuery = ref('')
+
+const filteredUsers = computed(() => {
+  if (!searchQuery.value) return users.value
+  const q = searchQuery.value.toLowerCase().trim()
+  return users.value.filter(
+    (u) =>
+      u.username.toLowerCase().includes(q) ||
+      u.displayName?.toLowerCase().includes(q) ||
+      u.familyName?.toLowerCase().includes(q),
+  )
+})
 
 const formOpen = ref(false)
 const submitting = ref(false)
 const newUsername = ref('')
 const newDisplayName = ref('')
-const newPassword = ref('')
 const newFamilyId = ref('')
 const createError = ref('')
 
@@ -50,7 +83,6 @@ function validateCreateForm(): boolean {
     displayName: newDisplayName.value,
     accountType: 'participant',
     familyId: newFamilyId.value || undefined,
-    password: newPassword.value,
   })
   if (!result.success) {
     createErrors.setIssues(
@@ -77,16 +109,15 @@ async function onCreateParticipant() {
         displayName: newDisplayName.value,
         accountType: 'participant',
         familyId: newFamilyId.value || undefined,
-        password: newPassword.value,
       },
     })
     newUsername.value = ''
     newDisplayName.value = ''
-    newPassword.value = ''
     newFamilyId.value = ''
     formOpen.value = false
+    toast.success('Participante creado.')
     await usersData.refresh()
-  } catch (e: any) {
+  } catch (e: unknown) {
     createError.value = createErrors.setError(e, 'No se pudo crear el participante')
   } finally {
     submitting.value = false
@@ -114,8 +145,9 @@ async function onUpdate(user: any) {
       familyId: editFamilyId.value || null,
     })
     editingId.value = null
+    toast.success('Participante actualizado.')
     await usersData.refresh()
-  } catch (e: any) {
+  } catch (e: unknown) {
     editError.value = editErrors.setError(e, 'No se pudo actualizar el participante')
   }
 }
@@ -126,17 +158,20 @@ async function onSubmitEdit() {
 }
 
 async function onDelete(id: string, username: string) {
-  if (!confirm(`¿Eliminar al participante "${username}"?\nNo debe tener inscripciones a eventos.`)) return
+  const confirmed = await confirm.ask({
+    title: 'Eliminar participante',
+    message: `¿Eliminar al participante "${username}"?\nNo debe tener inscripciones a eventos.`,
+    confirmLabel: 'Eliminar participante',
+  })
+  if (!confirmed) return
+
   deleteLoading.value = id
   try {
     await deleteUser(id)
+    toast.success('Participante eliminado.')
     await usersData.refresh()
-  } catch (e: any) {
-    alert(
-      (e as { data?: { message?: string } })?.data?.message ||
-        (e as { statusMessage?: string })?.statusMessage ||
-        'No se pudo eliminar el participante',
-    )
+  } catch (e: unknown) {
+    toast.error(apiErrorMessage(e, 'No se pudo eliminar el participante'))
   } finally {
     deleteLoading.value = null
   }
@@ -158,7 +193,18 @@ async function onDelete(id: string, username: string) {
       </template>
     </PageHeader>
 
-    <AppAlert v-if="error" variant="error" title="Error">{{ error.message }}</AppAlert>
+    <AppAlert v-if="errorMessage" variant="error" title="No se pudieron cargar los participantes">
+      <p>{{ errorMessage }}</p>
+      <AppButton
+        class="mt-3"
+        variant="secondary"
+        size="sm"
+        :loading="refreshing"
+        @click="reloadUsers"
+      >
+        Reintentar
+      </AppButton>
+    </AppAlert>
 
     <section
       v-if="formOpen"
@@ -183,14 +229,6 @@ async function onDelete(id: string, username: string) {
           required
           :error="createErrors.errorFor('displayName')"
         />
-        <AppField
-          label="Contraseña"
-          name="password"
-          type="password"
-          v-model="newPassword"
-          required
-          :error="createErrors.errorFor('password')"
-        />
         <AppSelect
           label="Familia"
           name="familyId"
@@ -204,8 +242,7 @@ async function onDelete(id: string, username: string) {
           </option>
         </AppSelect>
         <p class="col-span-full text-xs text-slate-500">
-          La familia es obligatoria: los participantes se asignan a una familia y comparten su contraseña.
-          El usuario no admite espacios ni tildes, y la contraseña necesita al menos 8 caracteres.
+          La familia es obligatoria: los participantes se asignan a una familia y usan la contraseña definida en la familia.
         </p>
         <div class="col-span-full flex items-center gap-2 pt-1">
           <AppButton type="submit" :loading="submitting">Crear participante</AppButton>
@@ -261,14 +298,22 @@ async function onDelete(id: string, username: string) {
     <section class="stagger-2 relative overflow-hidden rounded-2xl border border-emerald-900/10 bg-white/95 shadow-sm">
       <div aria-hidden="true" class="h-1 w-full bg-gradient-to-r from-red-700 to-red-500" />
       <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-        <h2 class="text-sm font-semibold text-slate-900">Listado de participantes</h2>
+        <div class="flex items-center gap-4">
+          <h2 class="text-sm font-semibold text-slate-900">Listado de participantes</h2>
+          <AdminSearch v-model="searchQuery" placeholder="Buscar por usuario, nombre o familia…" class="w-64" />
+        </div>
         <span class="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-800 ring-1 ring-red-600/15">
-          {{ users.length }}
+          {{ filteredUsers.length }}
         </span>
       </div>
 
-      <div v-if="users.length === 0" class="p-5">
-        <EmptyState title="No hay participantes" description="Crea el primer participante desde el formulario de arriba." />
+      <AdminSkeleton v-if="loading" :rows="5" variant="table" />
+
+      <div v-else-if="filteredUsers.length === 0" class="p-5">
+        <EmptyState
+          title="No hay participantes"
+          :description="searchQuery ? 'No se encontraron participantes con ese criterio.' : 'Crea el primer participante desde el formulario de arriba.'"
+        />
       </div>
 
       <div v-else>
@@ -285,21 +330,12 @@ async function onDelete(id: string, username: string) {
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-              <tr v-for="user in users" :key="user.id" class="transition-colors hover:bg-emerald-50/30">
+              <tr v-for="user in filteredUsers" :key="user.id" class="transition-colors hover:bg-emerald-50/30">
                 <td class="px-5 py-3.5 font-medium text-slate-900">{{ user.username }}</td>
                 <td class="px-5 py-3.5 text-slate-500">{{ user.displayName || '—' }}</td>
                 <td class="px-5 py-3.5 text-slate-500">{{ user.familyName || 'Sin familia' }}</td>
                 <td class="px-5 py-3.5 text-center">
-                  <span
-                    class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                    :class="
-                      user.status === 'active'
-                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/15'
-                        : 'bg-rose-50 text-rose-700 ring-1 ring-rose-600/15'
-                    "
-                  >
-                    {{ user.status === 'active' ? 'Activo' : 'Deshabilitado' }}
-                  </span>
+                  <StatusBadge kind="account" :value="user.status" />
                 </td>
                 <td class="whitespace-nowrap px-5 py-3.5 text-right">
                   <AppButton variant="ghost" size="sm" class="mr-1" @click="startEdit(user)">
@@ -315,23 +351,14 @@ async function onDelete(id: string, username: string) {
         </div>
 
         <ul class="divide-y divide-slate-100 sm:hidden">
-          <li v-for="user in users" :key="user.id" class="space-y-3 p-4">
+          <li v-for="user in filteredUsers" :key="user.id" class="space-y-3 p-4">
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
                 <p class="font-semibold text-slate-900">{{ user.username }}</p>
                 <p class="mt-0.5 text-xs text-slate-500">{{ user.displayName || 'Sin nombre' }}</p>
                 <p class="mt-0.5 text-xs text-slate-500">{{ user.familyName || 'Sin familia' }}</p>
               </div>
-              <span
-                class="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                :class="
-                  user.status === 'active'
-                    ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/15'
-                    : 'bg-rose-50 text-rose-700 ring-1 ring-rose-600/15'
-                "
-              >
-                {{ user.status === 'active' ? 'Activo' : 'Deshabilitado' }}
-              </span>
+              <StatusBadge kind="account" :value="user.status" />
             </div>
             <div class="flex items-center justify-end gap-2">
               <AppButton variant="ghost" size="sm" @click="startEdit(user)">Editar</AppButton>

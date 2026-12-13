@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { FamilySummary } from '../../shared/types/admin'
+import { hashPassword } from '../utils/password'
 import { isUniqueViolation, throwDbError } from '../utils/db-errors'
 
 export type FamilyRow = {
@@ -23,6 +24,57 @@ export function toFamilySummary(row: FamilyRow, memberCount = 0): FamilySummary 
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
+}
+
+async function storeFamilyPassword(
+  client: SupabaseClient,
+  familyId: string,
+  password: string,
+  updatedBy: string,
+): Promise<void> {
+  const passwordHash = hashPassword(password)
+  // Try to upsert with password_plain, fallback to without it if column doesn't exist
+  const { error } = await client
+    .from('family_credentials')
+    .upsert(
+      { family_id: familyId, password_hash: passwordHash, password_plain: password, updated_by: updatedBy },
+      { onConflict: 'family_id' },
+    )
+  if (error) {
+    // Check if error is due to missing password_plain column
+    if (error.message?.includes('password_plain') || error.code === '42703') {
+      // Column doesn't exist yet, upsert without it
+      const { error: fallbackError } = await client
+        .from('family_credentials')
+        .upsert(
+          { family_id: familyId, password_hash: passwordHash, updated_by: updatedBy },
+          { onConflict: 'family_id' },
+        )
+      if (fallbackError) throwDbError('Failed to store family credential', fallbackError)
+      return
+    }
+    throwDbError('Failed to store family credential', error)
+  }
+}
+
+export async function getFamilyPlainPassword(
+  client: SupabaseClient,
+  familyId: string,
+): Promise<string | null> {
+  // Try to select password_plain, fallback to empty if column doesn't exist
+  const { data, error } = await client
+    .from('family_credentials')
+    .select('password_plain')
+    .eq('family_id', familyId)
+    .maybeSingle()
+  if (error) {
+    // If column doesn't exist, return null
+    if (error.message?.includes('password_plain') || error.code === '42703') {
+      return null
+    }
+    throwDbError('Failed to load family plain password', error)
+  }
+  return data?.password_plain ?? null
 }
 
 async function memberCounts(client: SupabaseClient): Promise<Map<string, number>> {
@@ -68,7 +120,8 @@ export async function getFamilyRecord(
 
 export async function createFamilyRecord(
   client: SupabaseClient,
-  input: { name: string; description?: string | null },
+  input: { name: string; description?: string | null; password?: string },
+  adminUserId?: string,
 ): Promise<FamilyRow> {
   const { data, error } = await client
     .from('families')
@@ -76,13 +129,18 @@ export async function createFamilyRecord(
     .select(FAMILY_COLUMNS)
     .single()
   if (error || !data) throwDbError('Failed to create family', error)
-  return data as FamilyRow
+  const family = data as FamilyRow
+  if (input.password && adminUserId) {
+    await storeFamilyPassword(client, family.id, input.password, adminUserId)
+  }
+  return family
 }
 
 export async function updateFamilyRecord(
   client: SupabaseClient,
   id: string,
-  input: { name?: string; description?: string | null },
+  input: { name?: string; description?: string | null; password?: string },
+  adminUserId?: string,
 ): Promise<FamilyRow> {
   const patch: Record<string, unknown> = {}
   if (input.name !== undefined) patch.name = input.name
@@ -100,7 +158,11 @@ export async function updateFamilyRecord(
     throwDbError('Failed to update family', error)
   }
   if (!data) throw createError({ statusCode: 404, statusMessage: 'Family not found' })
-  return data as FamilyRow
+  const family = data as FamilyRow
+  if (input.password && adminUserId) {
+    await storeFamilyPassword(client, family.id, input.password, adminUserId)
+  }
+  return family
 }
 
 export async function deleteFamilyRecord(client: SupabaseClient, id: string): Promise<void> {
