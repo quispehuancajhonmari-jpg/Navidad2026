@@ -58,6 +58,31 @@ El guard de cliente (`app/middleware/admin.ts`) redirige a `/` cuando el usuario
 | `PATCH` | `/api/admin/users/:id` | Nombre, estado (activo/deshabilitado), familia |
 | `DELETE` | `/api/admin/users/:id` | Baja (no puede tener inscripciones ni ejecuciones de sorteo) |
 
+La **familia es obligatoria** para un participante: sin ella no se puede inscribir en ningún evento (`Participant has no family`). La UI la ofrece en un desplegable con el listado de familias, no como un UUID escrito a mano.
+
+La contraseña de un participante debe coincidir con la **contraseña compartida de su familia**; si la familia todavía no tiene credencial, el primer participante la fija.
+
+### Errores de validación
+
+El servidor valida el cuerpo con Zod y responde `400` con el detalle por campo:
+
+```jsonc
+{
+  "statusCode": 400,
+  "statusMessage": "Invalid payload",
+  "data": {
+    "issues": [
+      { "path": "username", "message": "El usuario solo admite letras, números, punto, guion y guion bajo (sin espacios ni tildes)" },
+      { "path": "password", "message": "La contraseña debe tener al menos 8 caracteres" }
+    ]
+  }
+}
+```
+
+- `server/utils/validation.ts` (`parseInput`) genera esa respuesta; `useFormErrors` (`app/composables/useFormErrors.ts`) la traduce en la UI.
+- La UI administrativa **valida en cliente con el mismo esquema del servidor** antes de enviar (`adminUserProvisionSchema`), de modo que el motivo aparece bajo el campo sin viajes de ida y vuelta.
+- El composable `useFormErrors` se usa en los formularios de participantes, familias y eventos para pintar el error bajo cada campo y resumirlo en el aviso.
+
 ### Contraseña familiar
 
 | Método | Ruta | Descripción |
@@ -151,7 +176,7 @@ pnpm test:e2e            # suite completa
 pnpm e2e:cleanup         # borra restos de ejecuciones interrumpidas
 ```
 
-- `tests/e2e/admin-flow.spec.ts` — happy path completo contra la UI real: **familia → participante → evento → 70 inscritos → estado `ready` → auditoría**. La inscripción masiva se filtra por la familia del fixture para que el resultado sea determinista.
+- `tests/e2e/admin-flow.spec.ts` — happy path completo contra la UI real: **familia → participante → evento → 70 inscritos → estado `ready` → auditoría**. La inscripción masiva se filtra por la familia del fixture para que el resultado sea determinista. Además valida los datos del participante (mensajes por campo) y el aviso de «usuario ya existe».
 - `tests/e2e/admin-permissions.spec.ts` — permisos del servidor: un participante recibe `403` en todos los endpoints administrativos, un anónimo `401`, y la UI de administración redirige fuera de `/admin`.
 
 Los fixtures se crean con la `service_role` (admin + familia + 70 participantes temporales), nunca dependen del seed y se limpian al terminar. Todo artefacto lleva el sufijo único de la ejecución, de modo que la limpieza nunca toca los datos de otro spec en paralelo.

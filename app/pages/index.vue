@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-  CheckCircle2,
   Gift,
   KeyRound,
   RefreshCw,
@@ -10,30 +9,33 @@ import {
   TreePine,
   UserRound,
 } from "@lucide/vue";
+import type { ParticipantEventSummary } from "../../shared/types/presentation";
 
 useHead({ title: "Inicio" });
 
 const user = useAuthUser();
 const isAdmin = computed(() => user.value?.accountType === "admin");
 
-const assignmentState = ref<"idle" | "loading" | "success" | "error">("idle");
-const assignmentResult = ref("");
-const assignmentError = ref("");
+// Eventos del participante: el servidor los resuelve a partir de la sesión.
+const requestFetch = useRequestFetch();
+const eventsData = await useAsyncData("participant-events", async () => {
+  if (isAdmin.value) return { events: [] as ParticipantEventSummary[] };
+  return await requestFetch<{ events: ParticipantEventSummary[] }>(
+    "/api/participant/events",
+  );
+});
+const myEvents = computed(() => eventsData.data.value?.events ?? []);
 
-async function checkMyAssignment() {
-  assignmentState.value = "loading";
-  assignmentResult.value = "";
-  assignmentError.value = "";
+const phaseLabels: Record<string, string> = {
+  waiting: "Sin sorteo",
+  pending: "Preparando la revelación",
+  ready: "Ruleta lista",
+  spinning: "Girando",
+  revealed: "Resultado disponible",
+};
 
-  try {
-    const res = await $fetch<{ assignment: unknown }>("/api/me/assignment");
-    assignmentResult.value = JSON.stringify(res, null, 2);
-    assignmentState.value = "success";
-  } catch (e: any) {
-    assignmentError.value =
-      e?.data?.statusMessage || "No se pudo consultar tu asignación";
-    assignmentState.value = "error";
-  }
+function refreshEvents() {
+  void eventsData.refresh();
 }
 </script>
 
@@ -76,8 +78,9 @@ async function checkMyAssignment() {
           <p
             class="mt-1.5 max-w-2xl text-sm leading-relaxed text-emerald-100/80"
           >
-            Esta pantalla confirma tu identidad en el sorteo familiar. Las
-            funciones del evento se habilitarán en las siguientes fases.
+            Consulta tus datos de sesión, entra a tu ruleta individual y
+            descubre tu resultado cuando el administrador inicie la
+            presentación.
           </p>
         </div>
 
@@ -213,11 +216,11 @@ async function checkMyAssignment() {
       variant="info"
       title="Sesión administrativa"
     >
-      La gestión de familias, participantes y eventos se habilitará en la fase
-      de módulos administrativos.
+      Desde el panel de administración puedes gestionar familias,
+      participantes, eventos y sorteos.
     </AppAlert>
 
-    <!-- Sección Mi asignación (Participantes) -->
+    <!-- Sección Mi sorteo (Participantes) -->
     <section
       v-else
       class="stagger-4 relative overflow-hidden rounded-2xl border border-amber-300/50 bg-white/95 p-5 shadow-sm sm:p-6"
@@ -228,71 +231,61 @@ async function checkMyAssignment() {
         class="candy-stripe absolute inset-x-0 top-0 h-1.5"
       />
 
-      <div class="flex items-start gap-3">
-        <div
-          class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700 ring-1 ring-red-600/15"
-        >
-          <Gift class="size-5" aria-hidden="true" />
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <div
+            class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700 ring-1 ring-red-600/15"
+          >
+            <Gift class="size-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h2 class="text-base font-semibold text-slate-900">Mi sorteo</h2>
+            <p class="mt-1 text-sm text-slate-600">
+              Tu ruleta es individual: solo tú ves tu resultado, y puedes
+              retomarla si pierdes la conexión.
+            </p>
+          </div>
         </div>
-        <div>
-          <h2 class="text-base font-semibold text-slate-900">Mi asignación</h2>
-          <p class="mt-1 text-sm text-slate-600">
-            Consulta autorizada: el servidor resuelve tu resultado a partir de
-            tu sesión, nunca de un ID enviado por el navegador.
-          </p>
-        </div>
-      </div>
-
-      <div class="mt-4">
-        <AppButton
-          variant="festive"
-          :loading="assignmentState === 'loading'"
-          @click="checkMyAssignment"
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50"
+          data-testid="refresh-my-events"
+          @click="refreshEvents"
         >
-          <RefreshCw
-            v-if="assignmentState !== 'loading'"
-            class="size-4"
-            aria-hidden="true"
-          />
-          Consultar mi asignación
-        </AppButton>
+          <RefreshCw class="size-4" aria-hidden="true" />
+          Actualizar
+        </button>
       </div>
 
-      <div v-if="assignmentState === 'loading'" class="mt-4">
-        <LoadingSpinner label="Consultando resultado en el trineo…" />
-      </div>
+      <ul v-if="myEvents.length" class="mt-4 space-y-3" data-testid="my-events">
+        <li v-for="event in myEvents" :key="event.id">
+          <NuxtLink
+            :to="`/event/${event.id}`"
+            class="flex items-center justify-between gap-3 rounded-xl border border-emerald-900/10 bg-gradient-to-br from-emerald-50/70 to-amber-50/40 px-4 py-3 transition hover:border-emerald-300 hover:shadow-sm"
+          >
+            <span>
+              <span class="block text-sm font-semibold text-slate-900">
+                {{ event.name }}
+              </span>
+              <span class="mt-0.5 block text-xs text-slate-500">
+                {{ phaseLabels[event.phase] || event.phase }}
+              </span>
+            </span>
+            <span
+              class="inline-flex shrink-0 items-center rounded-full bg-white px-2.5 py-1 text-xs font-semibold capitalize text-emerald-800 ring-1 ring-emerald-600/15"
+            >
+              {{ event.status }}
+            </span>
+          </NuxtLink>
+        </li>
+      </ul>
 
-      <AppAlert
-        v-else-if="assignmentState === 'error'"
-        class="mt-4"
-        variant="error"
-      >
-        {{ assignmentError }}
-      </AppAlert>
-
-      <div
-        v-else-if="assignmentState === 'success'"
-        class="reveal-box mt-4 rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-amber-50/40 p-4"
-      >
-        <p
-          class="flex items-center gap-2 text-sm font-semibold text-emerald-900"
-        >
-          <CheckCircle2 class="size-4 text-emerald-600" aria-hidden="true" />
-          Respuesta autorizada
-        </p>
-        <pre
-          class="mt-2.5 overflow-x-auto rounded-lg border border-emerald-900/10 bg-white/80 p-3 text-xs text-emerald-950"
-          >{{ assignmentResult }}</pre
-        >
-      </div>
-    </section>
-
-    <!-- Estado vacío cuando no hay sorteo activo -->
-    <div v-if="!isAdmin" class="stagger-4">
       <EmptyState
+        v-else
+        class="mt-4"
         title="Aún no hay evento activo"
-        description="Cuando un administrador ejecute el sorteo del evento vigente, tu ruleta navideña aparecerá aquí."
+        description="Cuando un administrador te inscriba en un evento, tu ruleta navideña aparecerá aquí."
       />
-    </div>
+    </section>
   </div>
 </template>

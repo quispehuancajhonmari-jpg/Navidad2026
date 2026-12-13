@@ -8,6 +8,8 @@ import type {
   DashboardSummary,
 } from '../../shared/types/admin'
 import type { AuditLogEntry } from '../../shared/types/domain'
+import type { DrawExecutionDetail, DrawExecutionSummary } from '../../shared/types/draw'
+import type { AdminPresentationState } from '../../shared/types/presentation'
 
 type AdminResponse<T> = Promise<T>
 
@@ -148,6 +150,41 @@ export function useAdmin() {
     return adminFetch<{ executions: EventHistoryEntry[] }>(`/events/${eventId}/history`)
   }
 
+  // --------------------------------------------------------------------- draw
+  async function executeDraw(eventId: string, idempotencyKey: string) {
+    return adminFetch<{ execution: DrawExecutionSummary }>(`/events/${eventId}/execute`, {
+      method: 'POST',
+      body: { idempotencyKey },
+    })
+  }
+
+  async function getExecution(eventId: string, executionId: string) {
+    return adminFetch<{ execution: DrawExecutionDetail }>(
+      `/events/${eventId}/executions/${executionId}`,
+    )
+  }
+
+  // -------------------------------------------------------------- presentation
+  async function getPresentation(eventId: string) {
+    return adminFetch<{ presentation: AdminPresentationState }>(
+      `/events/${eventId}/presentation`,
+    )
+  }
+
+  async function startPresentation(eventId: string) {
+    return adminFetch<{ presentation: AdminPresentationState }>(
+      `/events/${eventId}/presentation/start`,
+      { method: 'POST' },
+    )
+  }
+
+  async function finishPresentation(eventId: string, force = false) {
+    return adminFetch<{ presentation: AdminPresentationState }>(
+      `/events/${eventId}/presentation/finish`,
+      { method: 'POST', body: { force } },
+    )
+  }
+
   // ---------------------------------------------------------------------- audit
   async function auditLog(query?: Record<string, string>) {
     const qs = query ? `?${new URLSearchParams(query).toString()}` : ''
@@ -183,6 +220,11 @@ export function useAdmin() {
     updateEnrollment,
     removeEnrollment,
     eventHistory,
+    executeDraw,
+    getExecution,
+    getPresentation,
+    startPresentation,
+    finishPresentation,
     auditLog,
     dashboard,
   }

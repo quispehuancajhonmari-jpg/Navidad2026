@@ -20,7 +20,9 @@
     "auth:gate": "node --env-file=.env scripts/auth-gate.ts",
     "auth:gate:check": "node --env-file=.env scripts/auth-gate.ts --check",
     "db:check": "node --env-file=.env scripts/db-check.ts",
-    "db:test": "node --env-file=.env scripts/db-test.ts"
+    "db:test": "node --env-file=.env scripts/db-test.ts",
+    "pwa:icons": "node scripts/generate-pwa-icons.ts",
+    "pwa:check": "node scripts/pwa-check.ts"
   },
   "dependencies": {
     "@lucide/vue": "^1.89.0",

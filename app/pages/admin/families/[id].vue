@@ -3,6 +3,7 @@ definePageMeta({ middleware: ['admin'] })
 import { computed, ref } from 'vue'
 import { Edit2, Trash2, Mail, ShieldAlert } from '@lucide/vue'
 import { useAdmin } from '../../../composables/useAdmin'
+import { useFormErrors } from '../../../composables/useFormErrors'
 import { useRoute } from '#app'
 
 useHead({ title: 'Familia' })
@@ -20,18 +21,20 @@ const editing = ref(false)
 const editName = ref(family.value?.name ?? '')
 const editDescription = ref(family.value?.description ?? '')
 const editError = ref('')
+const editErrors = useFormErrors()
 const saving = ref(false)
 const deleteLoading = ref(false)
 
 async function onUpdate() {
   editError.value = ''
+  editErrors.clear()
   saving.value = true
   try {
     await updateFamily(familyId, { name: editName.value, description: editDescription.value || null })
     editing.value = false
     await familyData.refresh()
   } catch (e: any) {
-    editError.value = e?.data?.message || e?.statusMessage || 'No se pudo actualizar la familia'
+    editError.value = editErrors.setError(e, 'No se pudo actualizar la familia')
   } finally {
     saving.value = false
   }
@@ -68,8 +71,8 @@ async function onDelete() {
       <div aria-hidden="true" class="candy-stripe absolute inset-x-0 top-0 h-1.5" />
       <h2 class="mb-4 text-sm font-semibold text-slate-900">Datos de la familia</h2>
       <form @submit.prevent="onUpdate" class="grid items-end gap-3 sm:grid-cols-3">
-        <AppField label="Nombre" name="name" v-model="editName" required />
-        <AppField label="Descripción" name="description" v-model="editDescription" placeholder="Opcional" />
+        <AppField label="Nombre" name="name" v-model="editName" required :error="editErrors.errorFor('name')" />
+        <AppField label="Descripción" name="description" v-model="editDescription" placeholder="Opcional" :error="editErrors.errorFor('description')" />
         <div>
           <AppButton type="submit" :loading="saving">Guardar cambios</AppButton>
         </div>
@@ -86,38 +89,61 @@ async function onDelete() {
         </span>
       </div>
 
-      <div class="overflow-x-auto">
-        <table class="w-full border-collapse text-left text-sm">
-          <thead>
-            <tr class="border-b border-slate-200 bg-slate-50/70">
-              <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Usuario</th>
-              <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Nombre</th>
-              <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Estado</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="member in family.members" :key="member.id" class="transition-colors hover:bg-emerald-50/30">
-              <td class="px-5 py-3.5 font-medium text-slate-900">{{ member.username }}</td>
-              <td class="px-5 py-3.5 text-slate-500">{{ member.displayName || '—' }}</td>
-              <td class="px-5 py-3.5">
-                <span
-                  class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                  :class="
-                    member.status === 'active'
-                      ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/15'
-                      : 'bg-rose-50 text-rose-700 ring-1 ring-rose-600/15'
-                  "
-                >
-                  {{ member.status === 'active' ? 'Activo' : 'Deshabilitado' }}
-                </span>
-              </td>
-            </tr>
-            <tr v-if="family.members.length === 0">
-              <td colspan="3" class="px-5 py-8 text-center text-slate-500">Sin miembros registrados</td>
-            </tr>
-          </tbody>
-        </table>
+      <div v-if="family.members.length === 0" class="p-5">
+        <EmptyState title="Sin miembros" description="Todavía no hay participantes asignados a esta familia." />
       </div>
+
+      <template v-else>
+        <div class="hidden overflow-x-auto sm:block">
+          <table class="w-full border-collapse text-left text-sm">
+            <caption class="sr-only">Miembros de la familia</caption>
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50/70">
+                <th scope="col" class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Usuario</th>
+                <th scope="col" class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Nombre</th>
+                <th scope="col" class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Estado</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-for="member in family.members" :key="member.id" class="transition-colors hover:bg-emerald-50/30">
+                <td class="px-5 py-3.5 font-medium text-slate-900">{{ member.username }}</td>
+                <td class="px-5 py-3.5 text-slate-500">{{ member.displayName || '—' }}</td>
+                <td class="px-5 py-3.5">
+                  <span
+                    class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                    :class="
+                      member.status === 'active'
+                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/15'
+                        : 'bg-rose-50 text-rose-700 ring-1 ring-rose-600/15'
+                    "
+                  >
+                    {{ member.status === 'active' ? 'Activo' : 'Deshabilitado' }}
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <ul class="divide-y divide-slate-100 sm:hidden">
+          <li v-for="member in family.members" :key="member.id" class="space-y-1.5 p-4">
+            <div class="flex items-center justify-between gap-3">
+              <p class="font-semibold text-slate-900">{{ member.username }}</p>
+              <span
+                class="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                :class="
+                  member.status === 'active'
+                    ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/15'
+                    : 'bg-rose-50 text-rose-700 ring-1 ring-rose-600/15'
+                "
+              >
+                {{ member.status === 'active' ? 'Activo' : 'Deshabilitado' }}
+              </span>
+            </div>
+            <p class="text-xs text-slate-500">{{ member.displayName || 'Sin nombre' }}</p>
+          </li>
+        </ul>
+      </template>
     </section>
 
     <section class="stagger-4 relative overflow-hidden rounded-2xl border border-red-900/10 bg-white/95 p-5 shadow-sm sm:p-6">

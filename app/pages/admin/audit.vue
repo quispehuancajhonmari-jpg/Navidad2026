@@ -81,34 +81,53 @@ function formatMetadata(metadata: Record<string, unknown>): string {
         />
       </div>
 
-      <div v-else class="overflow-x-auto">
-        <table class="w-full border-collapse text-left text-sm">
-          <thead>
-            <tr class="border-b border-slate-200 bg-slate-50/70">
-              <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Fecha</th>
-              <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Acción</th>
-              <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Entidad</th>
-              <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Detalle</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="entry in entries" :key="entry.id" class="transition-colors hover:bg-emerald-50/30">
-              <td class="whitespace-nowrap px-5 py-3.5 text-xs text-slate-500">
-                {{ new Date(entry.createdAt).toLocaleString() }}
-              </td>
-              <td class="px-5 py-3.5">
-                <span class="rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-xs font-medium text-emerald-800 ring-1 ring-emerald-600/15">
-                  {{ entry.action }}
-                </span>
-              </td>
-              <td class="px-5 py-3.5 text-xs text-slate-500">
-                <span class="font-medium text-slate-700">{{ entry.entityType }}</span>
-                <span v-if="entry.entityId" class="ml-1 font-mono text-[10px] text-slate-400">{{ entry.entityId.slice(0, 8) }}</span>
-              </td>
-              <td class="px-5 py-3.5 text-xs text-slate-600">{{ formatMetadata(entry.metadata) }}</td>
-            </tr>
-          </tbody>
-        </table>
+      <div v-else>
+        <div class="hidden overflow-x-auto sm:block">
+          <table class="w-full border-collapse text-left text-sm">
+            <caption class="sr-only">Registro de auditoría</caption>
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50/70">
+                <th scope="col" class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Fecha</th>
+                <th scope="col" class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Acción</th>
+                <th scope="col" class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Entidad</th>
+                <th scope="col" class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Detalle</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-for="entry in entries" :key="entry.id" class="transition-colors hover:bg-emerald-50/30">
+                <td class="whitespace-nowrap px-5 py-3.5 text-xs text-slate-500">
+                  {{ new Date(entry.createdAt).toLocaleString() }}
+                </td>
+                <td class="px-5 py-3.5">
+                  <span class="rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-xs font-medium text-emerald-800 ring-1 ring-emerald-600/15">
+                    {{ entry.action }}
+                  </span>
+                </td>
+                <td class="px-5 py-3.5 text-xs text-slate-500">
+                  <span class="font-medium text-slate-700">{{ entry.entityType }}</span>
+                  <span v-if="entry.entityId" class="ml-1 font-mono text-[10px] text-slate-400">{{ entry.entityId.slice(0, 8) }}</span>
+                </td>
+                <td class="px-5 py-3.5 text-xs text-slate-600">{{ formatMetadata(entry.metadata) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <ul class="divide-y divide-slate-100 sm:hidden">
+          <li v-for="entry in entries" :key="entry.id" class="space-y-2 p-4 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="rounded-md bg-emerald-50 px-2 py-0.5 font-mono font-medium text-emerald-800 ring-1 ring-emerald-600/15">
+                {{ entry.action }}
+              </span>
+              <span class="text-slate-500">{{ new Date(entry.createdAt).toLocaleString() }}</span>
+            </div>
+            <p class="text-slate-500">
+              <span class="font-medium text-slate-700">{{ entry.entityType }}</span>
+              <span v-if="entry.entityId" class="ml-1 font-mono text-[10px] text-slate-400">{{ entry.entityId.slice(0, 8) }}</span>
+            </p>
+            <p class="break-words text-slate-600">{{ formatMetadata(entry.metadata) }}</p>
+          </li>
+        </ul>
       </div>
     </section>
   </div>

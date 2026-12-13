@@ -138,6 +138,8 @@ async function main(): Promise<void> {
   const eventIds: string[] = []
   let familyId: string | null = null
   let auditRowId: number | null = null
+  let presentationEventId: string | null = null
+  let presentationMemberId: string | null = null
 
   const usernameA = `rls.a.${suffix}`
   const usernameB = `rls.b.${suffix}`
@@ -537,6 +539,254 @@ async function main(): Promise<void> {
       )
     } else {
       console.log('SKIP  audit_log checks (apply 202612110004_audit_log.sql)')
+    }
+
+    // -----------------------------------------------------------------------
+    // Draw engine transaction (optional migration 202612110005)
+    // -----------------------------------------------------------------------
+    {
+      const drawEvent = await admin
+        .from('events')
+        .insert({
+          name: `Draw test event ${suffix}`,
+          year: 2026,
+          event_date: '2026-12-24',
+          status: 'ready',
+        })
+        .select('id')
+        .single()
+      if (drawEvent.error || !drawEvent.data) {
+        throw new Error(`draw event: ${drawEvent.error?.message}`)
+      }
+      const drawEventId = drawEvent.data.id as string
+      eventIds.push(drawEventId)
+      presentationEventId = drawEventId
+
+      const drawMembers = await admin
+        .from('event_members')
+        .insert([
+          {
+            event_id: drawEventId,
+            user_id: userA,
+            family_id: familyId,
+            display_name_snapshot: 'Draw A',
+            gender_category: 'female',
+          },
+          {
+            event_id: drawEventId,
+            user_id: userB,
+            family_id: familyId,
+            display_name_snapshot: 'Draw B',
+            gender_category: 'male',
+          },
+        ])
+        .select('id')
+      if (drawMembers.error || !drawMembers.data) {
+        throw new Error(`draw members: ${drawMembers.error?.message}`)
+      }
+      const drawMemberA = drawMembers.data[0]!.id as string
+      const drawMemberB = drawMembers.data[1]!.id as string
+      presentationMemberId = drawMemberA
+
+      const drawArgs = {
+        p_event_id: drawEventId,
+        p_idempotency_key: `db-test-${suffix}`,
+        p_created_by: adminUserId,
+        p_algorithm_version: 'v1',
+        p_assignments: [
+          { giverMemberId: drawMemberA, receiverMemberId: drawMemberB },
+          { giverMemberId: drawMemberB, receiverMemberId: drawMemberA },
+        ],
+        p_presentations: [
+          { participantId: drawMemberA, animationDurationMs: 9000 },
+          { participantId: drawMemberB, animationDurationMs: 11000 },
+        ],
+        p_report: {
+          algorithmVersion: 'v1',
+          totalParticipants: 2,
+          crossGenderPairs: 2,
+          sameGenderPairs: 0,
+          neutralPairs: 0,
+          maximized: true,
+        },
+      }
+
+      const firstDraw = await admin.rpc('execute_draw', drawArgs)
+      if (firstDraw.error) {
+        const code = firstDraw.error.code ?? ''
+        if (code === 'PGRST202' || code === '42883') {
+          console.log('SKIP  draw engine checks (apply 202612110005_draw_execution.sql)')
+        } else {
+          throw new Error(`execute_draw: ${code} ${firstDraw.error.message ?? ''}`.trim())
+        }
+      } else {
+        const result = firstDraw.data as Record<string, unknown>
+        const drawExecutionId = result.execution_id as string
+        pass('draw executed inside a transaction')
+        assert(result.execution_number === 1 && result.replayed === false, 'first execution is number 1')
+
+        const drawnEvent = await admin.from('events').select('status').eq('id', drawEventId).single()
+        assert(drawnEvent.data?.status === 'drawn', 'event moved to drawn after the first execution')
+
+        const persistedAssignments = await admin
+          .from('assignments')
+          .select('id, giver_member_id, receiver_member_id')
+          .eq('execution_id', drawExecutionId)
+        assert(
+          persistedAssignments.data?.length === 2,
+          'assignments persisted by the draw transaction',
+        )
+
+        const persistedPresentations = await admin
+          .from('draw_presentations')
+          .select('participant_id, animation_duration_ms')
+          .eq('execution_id', drawExecutionId)
+        assert(
+          persistedPresentations.data?.length === 2,
+          'presentations persisted with their duration',
+        )
+
+        const persistedExecution = await admin
+          .from('draw_executions')
+          .select('report')
+          .eq('id', drawExecutionId)
+          .single()
+        assert(
+          (persistedExecution.data?.report as { crossGenderPairs?: number } | null)
+            ?.crossGenderPairs === 2,
+          'the validation report is persisted with the execution',
+        )
+
+        const replay = await admin.rpc('execute_draw', drawArgs)
+        assert(
+          !replay.error && (replay.data as Record<string, unknown>).replayed === true,
+          'the same idempotency key replays the same execution',
+        )
+
+        const executionsAfterReplay = await admin
+          .from('draw_executions')
+          .select('id')
+          .eq('event_id', drawEventId)
+        assert(executionsAfterReplay.data?.length === 1, 'the replay did not create a second execution')
+
+        const secondDraw = await admin.rpc('execute_draw', {
+          ...drawArgs,
+          p_idempotency_key: `db-test-${suffix}-2`,
+        })
+        assert(!secondDraw.error, 'a new execution is allowed')
+        const executionsAfterSecond = await admin
+          .from('draw_executions')
+          .select('id, execution_number, is_current')
+          .eq('event_id', drawEventId)
+          .order('execution_number', { ascending: true })
+        assert(
+          executionsAfterSecond.data?.length === 2 &&
+            executionsAfterSecond.data[1]?.execution_number === 2 &&
+            executionsAfterSecond.data[1]?.is_current === true &&
+            executionsAfterSecond.data[0]?.is_current === false,
+          'the new execution becomes current and demotes the previous one',
+        )
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Presentation state machine (optional migrations 006 and 007)
+    // -----------------------------------------------------------------------
+    if (presentationEventId && presentationMemberId) {
+      const started = await admin.rpc('start_presentation', {
+        p_event_id: presentationEventId,
+        p_started_by: adminUserId,
+      })
+      if (started.error) {
+        const code = started.error.code ?? ''
+        if (code === 'PGRST202' || code === '42883' || code === '22023') {
+          console.log('SKIP  presentation state machine checks (apply 006 and 007)')
+        } else {
+          throw new Error(`start_presentation: ${code} ${started.error.message ?? ''}`.trim())
+        }
+      } else {
+        const result = started.data as Record<string, unknown>
+        assert(result.armed === 2, 'the reveal arms every pending presentation')
+
+        const armedEvent = await admin
+          .from('events')
+          .select('status')
+          .eq('id', presentationEventId)
+          .single()
+        assert(armedEvent.data?.status === 'active', 'the event moves to active')
+
+        const armedPresentations = await admin
+          .from('draw_presentations')
+          .select('presentation_status')
+          .eq('execution_id', result.execution_id)
+        assert(
+          armedPresentations.data?.every((row) => row.presentation_status === 'ready'),
+          'the presentations are armed (ready)',
+        )
+
+        // The state and its times must be coherent.
+        expectError(
+          await admin
+            .from('draw_presentations')
+            .update({ presentation_status: 'spinning' })
+            .eq('execution_id', result.execution_id),
+          '23514',
+          'a spinning presentation without times is rejected',
+        )
+
+        // One participant spins and reveals.
+        const spinning = await admin
+          .from('draw_presentations')
+          .update({
+            presentation_status: 'spinning',
+            started_at: new Date().toISOString(),
+            reveal_at: new Date(Date.now() + 1000).toISOString(),
+          })
+          .eq('execution_id', result.execution_id)
+          .eq('participant_id', presentationMemberId)
+          .select('id')
+          .single()
+        expectOk(spinning, 'a participant starts their roulette')
+
+        await admin
+          .from('draw_presentations')
+          .update({ presentation_status: 'revealed', completed_at: new Date().toISOString() })
+          .eq('id', spinning.data!.id)
+
+        // The event cannot be closed while somebody has not revealed yet.
+        expectError(
+          await admin.rpc('finish_presentation', {
+            p_event_id: presentationEventId,
+            p_force: false,
+          }),
+          '22023',
+          'the event cannot be closed with unrevealed participants',
+        )
+
+        const forced = await admin.rpc('finish_presentation', {
+          p_event_id: presentationEventId,
+          p_force: true,
+        })
+        assert(!forced.error, 'the event can be closed forcing the pending reveals')
+
+        const finishedEvent = await admin
+          .from('events')
+          .select('status')
+          .eq('id', presentationEventId)
+          .single()
+        assert(finishedEvent.data?.status === 'finished', 'the event moves to finished')
+
+        // A participant still only reads their own presentation.
+        const presentationsA = await clientA
+          .from('draw_presentations')
+          .select('participant_id, presentation_status')
+        assert(
+          !presentationsA.error &&
+            presentationsA.data?.length === 1 &&
+            presentationsA.data[0].participant_id === presentationMemberId,
+          'participant A still reads only their own presentation',
+        )
+      }
     }
 
     // -----------------------------------------------------------------------

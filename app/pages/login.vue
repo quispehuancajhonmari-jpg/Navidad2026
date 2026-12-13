@@ -49,7 +49,7 @@ async function onSubmit() {
 
 <template>
   <div
-    class="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#061816] via-[#0c2722] to-[#1d0b10] px-4 py-12"
+    class="relative flex min-h-dvh w-full items-center justify-center overflow-x-hidden bg-gradient-to-b from-[#061816] via-[#0c2722] to-[#1d0b10] px-4 pb-[max(3rem,env(safe-area-inset-bottom))] pt-[max(3rem,env(safe-area-inset-top))]"
   >
     <!-- Resplandores ambientales navideños -->
     <div
@@ -183,6 +183,10 @@ async function onSubmit() {
             {{ loading ? "Abriendo trineo…" : "Entrar al sorteo" }}
           </AppButton>
         </form>
+
+        <!-- Descarga de la PWA (Android). Aparece cuando el navegador ofrece el
+             prompt nativo o muestra los pasos manuales si aún no está listo. -->
+        <InstallAppButton />
       </div>
 
       <!-- Nota al pie -->

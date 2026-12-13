@@ -3,11 +3,17 @@ import { z } from 'zod'
 export const usernameSchema = z
   .string()
   .trim()
-  .min(3)
-  .max(30)
-  .regex(/^[a-z0-9._-]+$/i, 'Username may contain letters, numbers, dot, underscore, dash')
+  .min(3, 'El usuario debe tener al menos 3 caracteres')
+  .max(30, 'El usuario no puede superar los 30 caracteres')
+  .regex(
+    /^[a-z0-9._-]+$/i,
+    'El usuario solo admite letras, números, punto, guion y guion bajo (sin espacios ni tildes)',
+  )
 
-export const passwordSchema = z.string().min(8).max(128)
+export const passwordSchema = z
+  .string()
+  .min(8, 'La contraseña debe tener al menos 8 caracteres')
+  .max(128, 'La contraseña no puede superar los 128 caracteres')
 
 export const loginSchema = z.object({
   username: usernameSchema,

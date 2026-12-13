@@ -21,14 +21,24 @@ export type FamilyCreateInput = z.infer<typeof familyCreateSchema>
 export const familyUpdateSchema = nonEmptyPatch(familyCreateSchema.partial())
 export type FamilyUpdateInput = z.infer<typeof familyUpdateSchema>
 
-export const adminParticipantCreateSchema = z.object({
+/**
+ * Alta de una cuenta (administrador o participante).
+ *
+ * `familyId` es obligatorio para participantes: sin familia no se puede
+ * inscribir en ningún evento (ver `admin-enrollments.service.ts`).
+ */
+export const adminUserProvisionSchema = z.object({
   username: usernameSchema,
-  displayName: z.string().trim().min(1).max(120),
-  familyId: z.string().uuid(),
+  displayName: z
+    .string()
+    .trim()
+    .min(1, 'El nombre no puede estar vacío')
+    .max(120, 'El nombre no puede superar los 120 caracteres'),
+  accountType: z.enum(['admin', 'participant']),
+  familyId: z.string().uuid('La familia no es válida').optional(),
   password: passwordSchema,
-  genderCategory: genderCategorySchema.default('neutral'),
 })
-export type AdminParticipantCreateInput = z.infer<typeof adminParticipantCreateSchema>
+export type AdminUserProvisionInput = z.infer<typeof adminUserProvisionSchema>
 
 export const userUpdateSchema = nonEmptyPatch(
   z.object({
@@ -86,3 +96,13 @@ export const auditListQuerySchema = z.object({
   entityId: z.string().uuid().optional(),
 })
 export type AuditListQuery = z.infer<typeof auditListQuerySchema>
+
+/**
+ * Body of a draw execution. The idempotency key makes network retries safe:
+ * the same key always resolves to the same execution.
+ */
+export const drawExecuteSchema = z.object({
+  idempotencyKey: z.string().trim().min(8).max(200),
+  algorithmVersion: z.string().trim().min(1).max(40).optional(),
+})
+export type DrawExecuteInput = z.infer<typeof drawExecuteSchema>

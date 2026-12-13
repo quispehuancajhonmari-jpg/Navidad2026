@@ -9,6 +9,10 @@ const props = withDefaults(
     error?: string
     required?: boolean
     disabled?: boolean
+    min?: string | number
+    max?: string | number
+    step?: string | number
+    inputmode?: 'none' | 'text' | 'tel' | 'url' | 'email' | 'numeric' | 'decimal' | 'search'
   }>(),
   {
     name: undefined,
@@ -18,6 +22,10 @@ const props = withDefaults(
     error: undefined,
     required: false,
     disabled: false,
+    min: undefined,
+    max: undefined,
+    step: undefined,
+    inputmode: undefined,
   },
 )
 
@@ -38,6 +46,10 @@ const errorId = computed(() => `${id}-error`)
       :placeholder="props.placeholder"
       :required="props.required"
       :disabled="props.disabled"
+      :min="props.min"
+      :max="props.max"
+      :step="props.step"
+      :inputmode="props.inputmode"
       :aria-invalid="props.error ? 'true' : undefined"
       :aria-describedby="props.error ? errorId : undefined"
       class="block w-full rounded-xl border border-slate-300/90 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-200/70 disabled:bg-slate-50"

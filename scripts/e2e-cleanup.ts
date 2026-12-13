@@ -8,8 +8,8 @@
  *   pnpm e2e:cleanup
  *
  * It only touches artifacts whose names start with the `e2e.` prefix
- * (accounts) or with `Familia E2E` / `Familia UI` / `Sorteo E2E` (entities),
- * so seed data and real accounts are never affected.
+ * (accounts) or with `Familia E2E` / `Familia UI` / `Sorteo E2E` / `Sorteo motor`
+ * (entities), so seed data and real accounts are never affected.
  */
 import { createClient } from '@supabase/supabase-js'
 
@@ -31,7 +31,13 @@ async function main() {
     .from('events')
     .select('id')
     .like('name', 'Sorteo E2E%')
-  const eventIds = (events ?? []).map((row) => row.id as string)
+  const { data: motorEvents } = await admin
+    .from('events')
+    .select('id')
+    .like('name', 'Sorteo motor%')
+  const eventIds = [...new Set([...(events ?? []), ...(motorEvents ?? [])])].map(
+    (row) => row.id as string,
+  )
 
   for (const eventId of eventIds) {
     const { data: executions } = await admin

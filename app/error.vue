@@ -10,7 +10,7 @@ function goHome() {
 </script>
 
 <template>
-  <div class="grid min-h-screen place-items-center bg-gradient-to-b from-[#f8faf8] via-[#fdfaf6] to-[#f4f7f4] px-4">
+  <div class="grid min-h-dvh place-items-center bg-gradient-to-b from-[#f8faf8] via-[#fdfaf6] to-[#f4f7f4] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
     <div class="relative w-full max-w-md overflow-hidden rounded-3xl border border-emerald-900/10 bg-white/95 p-8 text-center shadow-lg shadow-emerald-950/10">
       <div aria-hidden="true" class="candy-stripe absolute inset-x-0 top-0 h-1.5" />
 

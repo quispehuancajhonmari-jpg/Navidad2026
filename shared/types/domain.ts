@@ -40,7 +40,22 @@ export type GenderCategory = (typeof GENDER_CATEGORIES)[number]
 export const DRAW_EXECUTION_STATUSES = ['pending', 'completed', 'failed'] as const
 export type DrawExecutionStatus = (typeof DRAW_EXECUTION_STATUSES)[number]
 
-export const PRESENTATION_STATUSES = ['pending', 'running', 'revealed', 'failed'] as const
+/**
+ * States of an individual presentation (Phase 5).
+ *
+ * `pending` → the draw exists but the reveal has not started.
+ * `ready`   → the reveal is armed and the participant can spin.
+ * `spinning`→ the roulette is animating (the times are persisted).
+ * `revealed`→ the participant already saw their result.
+ * `failed`  → the presentation could not be completed.
+ */
+export const PRESENTATION_STATUSES = [
+  'pending',
+  'ready',
+  'spinning',
+  'revealed',
+  'failed',
+] as const
 export type PresentationStatus = (typeof PRESENTATION_STATUSES)[number]
 
 export type Event = {

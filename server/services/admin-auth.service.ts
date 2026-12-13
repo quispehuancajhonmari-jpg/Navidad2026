@@ -1,36 +1,29 @@
 import type { H3Event } from 'h3'
-import { z } from 'zod'
-import { usernameSchema, passwordSchema } from '../../shared/schemas/auth'
+import { adminUserProvisionSchema } from '../../shared/schemas/admin'
 import { hashPassword, verifyPassword } from '../utils/password'
 import { normalizeUsername } from '../utils/identity'
 import { useSupabaseAdmin, usernameToInternalEmail } from '../utils/supabase'
 import { requireAdminUser } from './auth.service'
 import { recordAdminAction } from './audit.service'
-
-const provisionUserSchema = z.object({
-  username: usernameSchema,
-  displayName: z.string().trim().min(1).max(120),
-  accountType: z.enum(['admin', 'participant']),
-  familyId: z.string().uuid().optional(),
-  // For participant: must match the family's current shared password.
-  // For admin: the admin's own robust password.
-  password: passwordSchema,
-})
+import { parseInput } from '../utils/validation'
 
 export async function provisionUser(event: H3Event, input: unknown) {
   const adminUser = await requireAdminUser(event)
-  const parsed = provisionUserSchema.safeParse(input)
-  if (!parsed.success) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid payload' })
-  }
-
-  const { username, displayName, accountType, familyId, password } = parsed.data
+  // `parseInput` devuelve los detalles por campo en `data.issues`: la UI puede
+  // mostrar qué falla en lugar de un "Invalid payload" sin más.
+  const { username, displayName, accountType, familyId, password } = parseInput(
+    adminUserProvisionSchema,
+    input,
+  )
   const normalized = normalizeUsername(username)
   const admin = useSupabaseAdmin(event)
 
   if (accountType === 'participant') {
     if (!familyId) {
-      throw createError({ statusCode: 400, statusMessage: 'familyId is required for participants' })
+      throw createError({
+        statusCode: 400,
+        statusMessage: 'Selecciona la familia del participante (es obligatoria)',
+      })
     }
     const { data: family, error: familyError } = await admin
       .from('families')
@@ -38,7 +31,7 @@ export async function provisionUser(event: H3Event, input: unknown) {
       .eq('id', familyId)
       .maybeSingle()
     if (familyError || !family) {
-      throw createError({ statusCode: 400, statusMessage: 'Family not found' })
+      throw createError({ statusCode: 400, statusMessage: 'La familia seleccionada no existe' })
     }
 
     // If family already has a credential, the supplied password must match it
@@ -49,7 +42,10 @@ export async function provisionUser(event: H3Event, input: unknown) {
       .eq('family_id', familyId)
       .maybeSingle()
     if (cred?.password_hash && !verifyPassword(password, cred.password_hash)) {
-      throw createError({ statusCode: 400, statusMessage: 'Password must match the family shared password' })
+      throw createError({
+        statusCode: 400,
+        statusMessage: 'La contraseña debe coincidir con la contraseña compartida de la familia',
+      })
     }
     // If no credential exists yet, first participant provisioning sets it.
     if (!cred?.password_hash) {
@@ -75,8 +71,8 @@ export async function provisionUser(event: H3Event, input: unknown) {
   if (createErrorAuth || !created.user) {
     // Avoid leaking internal details; uniqueness conflicts show as generic.
     const msg = createErrorAuth?.message?.toLowerCase().includes('already')
-      ? 'Username already exists'
-      : 'Failed to create auth user'
+      ? 'El usuario ya existe'
+      : 'No se pudo crear la cuenta'
     throw createError({ statusCode: 400, statusMessage: msg })
   }
 
@@ -93,8 +89,8 @@ export async function provisionUser(event: H3Event, input: unknown) {
     // Best-effort rollback of auth user to avoid orphan identity.
     await admin.auth.admin.deleteUser(created.user.id)
     const msg = profileError.message?.toLowerCase().includes('duplicate')
-      ? 'Username already exists'
-      : 'Failed to create profile'
+      ? 'El usuario ya existe'
+      : 'No se pudo crear el perfil del participante'
     throw createError({ statusCode: 400, statusMessage: msg })
   }
 

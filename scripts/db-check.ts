@@ -104,9 +104,44 @@ async function main() {
     else pass(`function ${name}`)
   }
 
+  // The draw engine function must exist and reject an unknown event with the
+  // controlled "not found" error (P0002) instead of "function not found".
+  {
+    const { error } = await admin.rpc('execute_draw', {
+      p_event_id: ZERO_UUID,
+      p_idempotency_key: 'db-check',
+      p_created_by: ZERO_UUID,
+      p_algorithm_version: 'v1',
+      p_assignments: [{ giverMemberId: ZERO_UUID, receiverMemberId: ZERO_UUID }],
+      p_presentations: [{ participantId: ZERO_UUID, animationDurationMs: 8000 }],
+      p_report: null,
+    })
+    if (!error || error.code === 'P0002') pass('function execute_draw')
+    else fail('function execute_draw', `${error.code ?? ''} ${error.message}`.trim())
+  }
+
+  // Phase 5: the presentation state machine (migrations 006 and 007).
+  {
+    const { error } = await admin.rpc('start_presentation', {
+      p_event_id: ZERO_UUID,
+      p_started_by: ZERO_UUID,
+    })
+    if (!error || error.code === 'P0002') pass('function start_presentation')
+    else fail('function start_presentation', `${error.code ?? ''} ${error.message}`.trim())
+  }
+
+  {
+    const { error } = await admin.rpc('finish_presentation', {
+      p_event_id: ZERO_UUID,
+      p_force: false,
+    })
+    if (!error || error.code === 'P0002') pass('function finish_presentation')
+    else fail('function finish_presentation', `${error.code ?? ''} ${error.message}`.trim())
+  }
+
   if (failures.length > 0) {
     console.error(
-      `\nDB CHECK FAILED (${failures.length}). Apply supabase/migrations/202612110003_domain_schema.sql and 202612110004_audit_log.sql, then retry.`,
+      `\nDB CHECK FAILED (${failures.length}). Apply supabase/migrations/202612110003_domain_schema.sql, 202612110004_audit_log.sql, 202612110005_draw_execution.sql, 202612110006_presentation_status.sql and 202612110007_presentation_state.sql, then retry.`,
     )
     process.exitCode = 1
     return

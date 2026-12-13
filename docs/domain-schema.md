@@ -33,7 +33,7 @@ profiles 1──N audit_log (actor)
 | `membership_status` | `active`, `inactive` |
 | `gender_category` | `female`, `male`, `neutral` |
 | `draw_execution_status` | `pending`, `completed`, `failed` |
-| `presentation_status` | `pending`, `running`, `revealed`, `failed` |
+| `presentation_status` | `pending`, `ready`, `spinning`, `revealed`, `failed` |
 
 `neutral` es la categoría por defecto y no impone restricciones al algoritmo (RS-08).
 
@@ -64,6 +64,9 @@ profiles 1──N audit_log (actor)
 - `UNIQUE (execution_id, participant_id)`.
 - Duración de animación entre 1 s y 10 min, persistida para reconstruir la experiencia (RR-04, RR-05).
 - Trigger `draw_presentations_enforce_scope`: el participante debe pertenecer al evento de la ejecución.
+- Estados (`presentation_status`): `pending` → `ready` → `spinning` → `revealed` (`failed` reservado). Ver `docs/presentation.md`.
+- Constraints de coherencia temporal: `pending`/`ready` sin tiempos, `spinning` con `started_at` y `reveal_at`, `revealed` con los tres, y `reveal_at >= started_at`.
+- Funciones `start_presentation(event_id, started_by)` y `finish_presentation(event_id, force)`, `SECURITY DEFINER` y ejecutables solo por `service_role`.
 
 ### `audit_log`
 - Append-only: `actor_id`, `action`, `entity_type`, `entity_id`, `metadata` (JSONB), `created_at`.

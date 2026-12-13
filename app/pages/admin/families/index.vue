@@ -3,6 +3,7 @@ definePageMeta({ middleware: ['admin'] })
 import { computed, ref } from 'vue'
 import { Plus } from '@lucide/vue'
 import { useAdmin } from '../../../composables/useAdmin'
+import { useFormErrors } from '../../../composables/useFormErrors'
 
 useHead({ title: 'Familias' })
 
@@ -17,10 +18,12 @@ const submitting = ref(false)
 const newName = ref('')
 const newDescription = ref('')
 const createError = ref('')
+const createErrors = useFormErrors()
 const deleteLoading = ref<string | null>(null)
 
 async function onCreate() {
   createError.value = ''
+  createErrors.clear()
   submitting.value = true
   try {
     await createFamily({ name: newName.value, description: newDescription.value || null })
@@ -29,7 +32,7 @@ async function onCreate() {
     formOpen.value = false
     await familiesData.refresh()
   } catch (e: any) {
-    createError.value = e?.data?.message || e?.statusMessage || 'No se pudo crear la familia'
+    createError.value = createErrors.setError(e, 'No se pudo crear la familia')
   } finally {
     submitting.value = false
   }
@@ -73,8 +76,8 @@ async function onDelete(id: string, name: string) {
       <div aria-hidden="true" class="candy-stripe absolute inset-x-0 top-0 h-1.5" />
       <h2 class="mb-4 text-sm font-semibold text-slate-900">Crear familia</h2>
       <form @submit.prevent="onCreate" class="grid items-end gap-3 sm:grid-cols-4">
-        <AppField label="Nombre" name="name" v-model="newName" placeholder="Ej. Familia Pérez" required />
-        <AppField label="Descripción" name="description" v-model="newDescription" placeholder="Opcional" />
+        <AppField label="Nombre" name="name" v-model="newName" placeholder="Ej. Familia Pérez" required :error="createErrors.errorFor('name')" />
+        <AppField label="Descripción" name="description" v-model="newDescription" placeholder="Opcional" :error="createErrors.errorFor('description')" />
         <div class="flex items-center gap-2 sm:col-span-2">
           <AppButton type="submit" :loading="submitting">Crear familia</AppButton>
           <AppButton type="button" variant="ghost" @click="formOpen = false">Cancelar</AppButton>
@@ -96,44 +99,77 @@ async function onDelete(id: string, name: string) {
         <EmptyState title="No hay familias" description="Crea la primera familia desde el formulario de arriba." />
       </div>
 
-      <div v-else class="overflow-x-auto">
-        <table class="w-full border-collapse text-left text-sm">
-          <thead>
-            <tr class="border-b border-slate-200 bg-slate-50/70">
-              <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Nombre</th>
-              <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Descripción</th>
-              <th class="px-5 py-3 text-center text-xs font-semibold uppercase tracking-wider text-slate-500">Miembros</th>
-              <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Acciones</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="family in families" :key="family.id" class="transition-colors hover:bg-emerald-50/30">
-              <td class="px-5 py-3.5 font-medium text-slate-900">{{ family.name }}</td>
-              <td class="px-5 py-3.5 text-slate-500">{{ family.description || '—' }}</td>
-              <td class="px-5 py-3.5 text-center">
-                <span class="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800">
-                  {{ family.memberCount }}
-                </span>
-              </td>
-              <td class="whitespace-nowrap px-5 py-3.5 text-right">
-                <NuxtLink
-                  :to="`/admin/families/${family.id}`"
-                  class="mr-3 text-sm font-semibold text-emerald-700 hover:text-emerald-900 hover:underline"
-                >
-                  Abrir
-                </NuxtLink>
-                <AppButton
-                  variant="danger"
-                  size="sm"
-                  :loading="deleteLoading === family.id"
-                  @click="onDelete(family.id, family.name)"
-                >
-                  Eliminar
-                </AppButton>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <div v-else>
+        <div class="hidden overflow-x-auto sm:block">
+          <table class="w-full border-collapse text-left text-sm">
+            <caption class="sr-only">Listado de familias</caption>
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50/70">
+                <th scope="col" class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Nombre</th>
+                <th scope="col" class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Descripción</th>
+                <th scope="col" class="px-5 py-3 text-center text-xs font-semibold uppercase tracking-wider text-slate-500">Miembros</th>
+                <th scope="col" class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Acciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-for="family in families" :key="family.id" class="transition-colors hover:bg-emerald-50/30">
+                <td class="px-5 py-3.5 font-medium text-slate-900">{{ family.name }}</td>
+                <td class="px-5 py-3.5 text-slate-500">{{ family.description || '—' }}</td>
+                <td class="px-5 py-3.5 text-center">
+                  <span class="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800">
+                    {{ family.memberCount }}
+                  </span>
+                </td>
+                <td class="whitespace-nowrap px-5 py-3.5 text-right">
+                  <NuxtLink
+                    :to="`/admin/families/${family.id}`"
+                    class="mr-3 text-sm font-semibold text-emerald-700 hover:text-emerald-900 hover:underline"
+                  >
+                    Abrir
+                  </NuxtLink>
+                  <AppButton
+                    variant="danger"
+                    size="sm"
+                    :loading="deleteLoading === family.id"
+                    @click="onDelete(family.id, family.name)"
+                  >
+                    Eliminar
+                  </AppButton>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <ul class="divide-y divide-slate-100 sm:hidden">
+          <li v-for="family in families" :key="family.id" class="space-y-3 p-4">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="font-semibold text-slate-900">{{ family.name }}</p>
+                <p class="mt-0.5 text-xs text-slate-500">{{ family.description || 'Sin descripción' }}</p>
+              </div>
+              <span class="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-800">
+                {{ family.memberCount }}
+              </span>
+            </div>
+            <div class="flex items-center justify-end gap-2">
+              <NuxtLink
+                :to="`/admin/families/${family.id}`"
+                class="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 hover:text-emerald-900"
+              >
+                Abrir
+              </NuxtLink>
+              <AppButton
+                variant="danger"
+                size="sm"
+                :loading="deleteLoading === family.id"
+                @click="onDelete(family.id, family.name)"
+              >
+                Eliminar
+              </AppButton>
+            </div>
+          </li>
+        </ul>
       </div>
     </section>
   </div>

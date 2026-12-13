@@ -37,8 +37,15 @@ const fairyLights = [
 
 <template>
   <div
-    class="relative flex min-h-screen flex-col overflow-x-hidden bg-gradient-to-b from-[#f8faf8] via-[#fdfaf6] to-[#f4f7f4] text-slate-900"
+    class="relative flex min-h-dvh flex-col overflow-x-hidden bg-gradient-to-b from-[#f8faf8] via-[#fdfaf6] to-[#f4f7f4] pt-[env(safe-area-inset-top)] text-slate-900"
   >
+    <a
+      href="#contenido-principal"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-xl focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-emerald-800 focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+    >
+      Saltar al contenido
+    </a>
+
     <!-- Resplandores ambientales muy suaves para mantener excelente legibilidad -->
     <div
       aria-hidden="true"
@@ -77,21 +84,23 @@ const fairyLights = [
       <div aria-hidden="true" class="candy-stripe h-1 w-full" />
 
       <div
-        class="relative mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8"
+        class="relative mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5 sm:gap-x-4 sm:px-6 sm:py-3 lg:px-8"
       >
-        <div class="transition-transform duration-200 hover:scale-[1.02]">
-          <AppLogo inverted />
+        <div class="shrink-0 transition-transform duration-200 hover:scale-[1.02]">
+          <AppLogo inverted class="hidden sm:inline-flex" />
+          <AppLogo inverted compact class="sm:hidden" />
         </div>
 
         <nav
           v-if="user"
-          class="flex items-center gap-1.5 sm:gap-2.5"
+          class="flex flex-1 flex-wrap items-center justify-end gap-1 sm:flex-none sm:gap-2.5"
           aria-label="Navegación principal"
         >
           <NuxtLink
             to="/"
+            :aria-current="route.path === '/' ? 'page' : undefined"
             active-class="!bg-white/15 !text-amber-200 ring-1 ring-amber-300/30"
-            class="rounded-xl px-3 py-2 text-sm font-medium text-emerald-50/90 transition-all duration-200 hover:bg-white/10 hover:text-white"
+            class="whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-medium text-emerald-50/90 transition-all duration-200 hover:bg-white/10 hover:text-white sm:px-3 sm:text-sm"
           >
             Inicio
           </NuxtLink>
@@ -99,8 +108,9 @@ const fairyLights = [
           <NuxtLink
             v-if="isAdmin"
             to="/admin/dashboard"
+            :aria-current="isAdminRoute ? 'page' : undefined"
             :class="[
-              'rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200',
+              'whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-medium transition-all duration-200 sm:px-3 sm:text-sm',
               isAdminRoute
                 ? 'bg-white/15 text-amber-200 ring-1 ring-amber-300/30'
                 : 'text-emerald-50/90 hover:bg-white/10 hover:text-white',
@@ -128,7 +138,7 @@ const fairyLights = [
               class="size-3.5 text-emerald-300"
               aria-hidden="true"
             />
-            <span class="hidden sm:inline">{{
+            <span class="sr-only sm:not-sr-only">{{
               isAdmin ? "Administrador" : "Participante"
             }}</span>
           </span>
@@ -162,7 +172,9 @@ const fairyLights = [
 
     <!-- Contenido principal -->
     <main
-      class="main-entrance relative z-10 mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10 lg:px-8"
+      id="contenido-principal"
+      tabindex="-1"
+      class="main-entrance relative z-10 mx-auto w-full max-w-5xl flex-1 px-4 py-6 focus:outline-none sm:px-6 sm:py-10 lg:px-8"
     >
       <AdminNav v-if="isAdmin && isAdminRoute" class="mb-6" />
       <slot />
@@ -173,7 +185,7 @@ const fairyLights = [
       class="relative z-10 border-t border-emerald-900/10 bg-white/80 backdrop-blur-sm"
     >
       <div
-        class="mx-auto flex w-full max-w-5xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-slate-600 sm:flex-row sm:px-6 lg:px-8"
+        class="mx-auto flex w-full max-w-5xl flex-col items-center justify-between gap-2 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-xs text-slate-600 sm:flex-row sm:px-6 lg:px-8"
       >
         <div class="flex items-center gap-2 font-medium text-slate-700">
           <span

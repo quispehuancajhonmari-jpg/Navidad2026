@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#047857" />
+    <meta name="robots" content="noindex" />
+    <title>Sin conexión · Amigo Secreto</title>
+    <style>
+      :root {
+        color-scheme: light;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+      }
+      body {
+        display: grid;
+        place-items: center;
+        padding: max(1.5rem, env(safe-area-inset-top)) 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+        background:
+          radial-gradient(circle at 80% 10%, rgba(185, 28, 28, 0.09), transparent 34rem),
+          radial-gradient(circle at 15% 90%, rgba(4, 120, 87, 0.12), transparent 30rem),
+          linear-gradient(180deg, #f8faf8, #fdfaf6 55%, #f4f7f4);
+        font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        color: #0f172a;
+        line-height: 1.5;
+      }
+      .card {
+        width: 100%;
+        max-width: 30rem;
+        overflow: hidden;
+        border: 1px solid rgba(6, 78, 59, 0.14);
+        border-radius: 1.5rem;
+        background: rgba(255, 255, 255, 0.97);
+        box-shadow: 0 1.25rem 3rem rgba(6, 78, 59, 0.12);
+        text-align: center;
+      }
+      .stripe {
+        height: 0.4rem;
+        background: repeating-linear-gradient(
+          -45deg,
+          #b91c1c,
+          #b91c1c 10px,
+          #ffffff 10px,
+          #ffffff 20px,
+          #047857 20px,
+          #047857 30px,
+          #ffffff 30px,
+          #ffffff 40px
+        );
+      }
+      .content {
+        padding: 2rem 1.5rem;
+      }
+      .badge {
+        display: grid;
+        place-items: center;
+        width: 3.5rem;
+        height: 3.5rem;
+        margin: 0 auto;
+        border-radius: 1rem;
+        background: #ecfdf5;
+        color: #047857;
+        font-size: 1.75rem;
+        box-shadow: inset 0 0 0 1px rgba(4, 120, 87, 0.18);
+      }
+      h1 {
+        margin: 1rem 0 0;
+        font-size: 1.35rem;
+        letter-spacing: -0.01em;
+      }
+      p {
+        margin: 0.65rem auto 0;
+        max-width: 24rem;
+        color: #475569;
+        font-size: 0.95rem;
+      }
+      ul {
+        margin: 1rem auto 0;
+        padding: 0;
+        max-width: 22rem;
+        list-style: none;
+        text-align: left;
+        color: #475569;
+        font-size: 0.875rem;
+      }
+      li {
+        display: flex;
+        gap: 0.5rem;
+        align-items: flex-start;
+        padding: 0.3rem 0;
+      }
+      li::before {
+        content: '•';
+        color: #047857;
+        font-weight: 700;
+      }
+      button {
+        margin-top: 1.4rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        width: 100%;
+        padding: 0.75rem 1.25rem;
+        border: 0;
+        border-radius: 0.85rem;
+        background: linear-gradient(90deg, #b91c1c, #dc2626 45%, #047857);
+        color: #ffffff;
+        font: inherit;
+        font-size: 0.95rem;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 0.6rem 1.4rem rgba(185, 28, 28, 0.22);
+      }
+      button:hover {
+        filter: brightness(1.06);
+      }
+      button:focus-visible {
+        outline: 3px solid #f59e0b;
+        outline-offset: 3px;
+      }
+      .hint {
+        margin-top: 1rem;
+        font-size: 0.78rem;
+        color: #64748b;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card" role="main">
+      <div class="stripe" aria-hidden="true"></div>
+      <div class="content">
+        <div class="badge" aria-hidden="true">❄</div>
+        <h1>Sin conexión</h1>
+        <p>
+          Esta pantalla necesita internet para consultar tu ruleta y tu resultado.
+          Comprueba la conexión y vuelve a intentarlo.
+        </p>
+        <ul>
+          <li>Activa los datos móviles o el Wi-Fi.</li>
+          <li>Espera unos segundos si la red está inestable.</li>
+          <li>Vuelve a abrir la app desde el icono si el problema continúa.</li>
+        </ul>
+        <button type="button" onclick="window.location.reload()" aria-label="Reintentar la conexión">
+          Reintentar
+        </button>
+        <p class="hint" role="status">
+          Tu resultado sigue guardado en el servidor. Al recuperar la conexión podrás verlo.
+        </p>
+      </div>
+    </main>
+  </body>
+</html>

@@ -50,3 +50,26 @@ Se recomienda realizar pruebas con:
 - Un participante no puede modificar datos de otros usuarios.
 - Un administrador puede gestionar todos los eventos.
 - Un usuario no autenticado
+
+## 7.4. Pruebas de PWA, responsive y accesibilidad (Fase 6)
+
+| ID      | Prueba                                     | Resultado esperado                                                                          |
+| ------- | ------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| PWA-001 | Abrir la app en Chrome Android sobre HTTPS | El manifest es válido y el navegador ofrece instalar.                                       |
+| PWA-002 | Instalar y abrir desde el icono            | Arranca en modo standalone con el icono correcto.                                           |
+| PWA-003 | Primera carga con red                      | El service worker se registra y precarga solo activos estáticos.                            |
+| PWA-004 | Inspeccionar Cache Storage                 | No contiene respuestas de /api ni de Supabase.                                              |
+| PWA-005 | Navegar sin conexión                       | Se muestra la página estática «Sin conexión» con botón de reintento.                        |
+| PWA-006 | Publicar una versión nueva                 | Aparece el aviso y la actualización solo se aplica al pulsar «Actualizar».                  |
+| PWA-007 | Actualización durante la ruleta            | El aviso se aplaza hasta que termina el giro.                                               |
+| PWA-008 | Usar la app en móvil, tablet y escritorio   | Ninguna vista (incluida administración) tiene scroll horizontal ni controles inaccesibles.  |
+| PWA-009 | Navegar con teclado y lector de pantalla   | Saltar al contenido, foco visible, tablas con cabeceras y estados anunciados.               |
+
+Criterios de aceptación de la fase:
+
+- La app es instalable en Android sobre HTTPS y arranca en modo standalone.
+- El service worker solo precarga activos estáticos; ninguna respuesta privada queda en Cache Storage.
+- Sin conexión, una navegación muestra la página offline y no datos de la app.
+- Una versión nueva nunca se aplica sola y el aviso se aplaza durante la ruleta.
+- Todo el recorrido (participante y administración) es usable en móvil, tablet y escritorio.
+- Las pruebas unitarias (`pnpm test`), el build (`pnpm build`), la verificación (`pnpm pwa:check`) y la suite PWA (`PWA_E2E=1`) pasan.
