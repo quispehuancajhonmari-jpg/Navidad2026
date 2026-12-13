@@ -63,9 +63,9 @@ function installApp(): void {
 }
 
 function dismissInstall(): void {
+  // Session-only. `cancelInstall()` persists the library opt-out key, which
+  // also disables the native prompt (and therefore the login CTA) forever.
   installDismissed.value = true
-  // The library stores the opt-out; the browser will not ask again.
-  pwa.value?.cancelInstall?.()
 }
 
 function syncOnline(): void {

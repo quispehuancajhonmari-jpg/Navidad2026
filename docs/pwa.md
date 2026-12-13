@@ -16,7 +16,7 @@ El módulo `@vite-pwa/nuxt` (v2) genera el manifest y el service worker en **tie
 | Decisión | Valor | Motivo |
 | --- | --- | --- |
 | Registro | `registerType: 'prompt'` | Una versión nueva queda **esperando**; nunca se recarga la página sola. |
-| Instalación | `client.installPrompt: true` | El navegador ofrece el prompt y la UI puede lanzarlo. |
+| Instalación | `client.installPrompt: 'amigo-secreto:install-prompt'` | El navegador ofrece el prompt y la UI puede lanzarlo. La clave de descarte se renombró para desbloquear los dispositivos que hubieran descartado un aviso antiguo. |
 | Actualización periódica | `periodicSyncForUpdates: 0` | Sin comprobaciones en segundo plano; el aviso llega al abrir la app. |
 | Precache | `globPatterns: ['**/*.{js,css,svg,ico,png,webp,woff,woff2}']` | Solo activos estáticos del build. Nunca HTML de páginas. |
 | `includeAssets` | `['offline.html']` | Es el único archivo que el glob excluye a propósito. |
@@ -25,6 +25,8 @@ El módulo `@vite-pwa/nuxt` (v2) genera el manifest y el service worker en **tie
 | API y Supabase | `NetworkOnly` para `/api/**` y `*.supabase.co` | Ninguna respuesta autenticada entra en Cache Storage. |
 
 El manifest declara `id`, `scope` y `start_url` en `/`, `display: standalone`, colores de marca (`#047857` / `#f8faf8`), iconos `any` 192/512, un icono `maskable` 512, el SVG y dos atajos (Inicio y Administración).
+
+`app/app.vue` monta `<NuxtPwaManifest />`. En la v2 del módulo ese componente es el que inyecta `<link rel="manifest">` en el `<head>`; sin él el manifest se sirve pero el navegador no lo descubre, `beforeinstallprompt` nunca se dispara y el botón de instalación solo puede caer en los pasos manuales.
 
 ### Cabeceras de producción
 
@@ -68,7 +70,7 @@ Detalle importante: el transform del módulo Nuxt elimina la extensión `.html` 
 
 - **Nueva versión**: se muestra «Nueva versión disponible». «Actualizar» llama a `updateServiceWorker(true)`, que envía `SKIP_WAITING` al worker en espera; «Recordar más tarde» solo oculta el aviso (el worker sigue listo).
 - **Ruleta activa**: si el participante está en `ready` o `spinning`, el aviso se aplaza (`deferred`) para no tapar el botón de girar ni la animación. La página `app/pages/event/[id].vue` publica ese estado en `usePresentationActivity` y lo limpia al desmontarse.
-- **Instalación**: si el navegador ofrece el prompt y la app no está instalada, aparece «Instala Amigo Secreto». «Ahora no» llama a `cancelInstall()` y no vuelve a insistir. En la pantalla de login, `InstallAppButton.vue` muestra un botón **«Descargar app»** cuando el prompt está disponible y, en Android, unos pasos manuales de Chrome si aún no ha llegado; el aviso flotante se oculta en `/login` para no duplicar el CTA.
+- **Instalación**: si el navegador ofrece el prompt y la app no está instalada, aparece «Instala Amigo Secreto». «Ahora no» solo oculta el aviso durante la visita: **no** llama a `cancelInstall()`, porque esa llamada guarda el descarte y desactiva también el prompt nativo (y con él el botón del login). En la pantalla de login, `InstallAppButton.vue` muestra un botón que **siempre intenta abrir el prompt nativo**; los pasos manuales de Chrome solo aparecen si el navegador no tiene ningún prompt que ofrecer (webview, escritorio o app ya instalada). El aviso flotante se oculta en `/login` para no duplicar el CTA.
 - **Sin conexión**: un aviso `role="status"` informa de la pérdida de red; al volver la app sigue funcionando con normalidad.
 - **Listo sin conexión**: toast breve cuando el precache termina.
 
@@ -98,7 +100,7 @@ La revisión cubre móvil, tablet y escritorio, incluida toda el área de admini
 - se muestra cuando hay versión nueva y no hay ruleta activa;
 - se aplaza en `ready`/`spinning`;
 - la instalación solo se ofrece si el navegador la permite, no está instalada y no se descartó;
-- el CTA del login ofrece la descarga con el prompt nativo, los pasos manuales en Android sin prompt y nada en escritorio;
+- el CTA del login ofrece la descarga con el prompt nativo, mantiene el botón en Android aunque el prompt aún no haya llegado y no muestra nada en escritorio sin prompt;
 - las fases activas de la ruleta son exactamente `ready` y `spinning`.
 
 ### End-to-end de producción
@@ -117,7 +119,7 @@ Comprueba:
 1. manifest instalable (nombre, `start_url`, `scope`, `display`, colores) y que los PNG existen, son PNG válidos y tienen el tamaño declarado;
 2. `/sw.js` se sirve sin caché, precarga `/offline`, escucha `SKIP_WAITING` y no contiene estrategias de caché ni URLs de API/Supabase;
 3. tras controlar la página, Cache Storage solo contiene activos estáticos y, sin red, una navegación a `/admin/dashboard` muestra la página «Sin conexión» con su botón de reintento;
-4. con una UA de Android, el login muestra el botón de descarga («Descargar app» o los pasos manuales de Chrome) y estos se despliegan al pulsarlo.
+4. el HTML servido incluye `<link rel="manifest" href="/manifest.webmanifest">` y, con una UA de Android, el login muestra el botón de descarga; al pulsarlo se intenta el prompt nativo y solo si no existe se despliegan los pasos manuales de Chrome.
 
 ### Verificación de artefactos
 
@@ -127,7 +129,7 @@ Comprueba:
 
 Sobre el despliegue HTTPS de Vercel:
 
-1. Abrir la URL en Chrome Android y comprobar que aparece «Instalar aplicación», el prompt propio o el botón «Descargar app» de la pantalla de login.
+1. Abrir la URL en Chrome Android y pulsar «Descargar app» en el login: debe abrirse directamente el diálogo nativo de instalación (no los pasos manuales).
 2. Instalar, abrir desde el icono y verificar que arranca en modo `standalone`.
 3. Recorrer el flujo completo: login, inicio, ruleta, revelación y, con un administrador, panel y sorteo.
 4. Activar modo avión: una navegación debe mostrar la página «Sin conexión»; los datos privados no deben aparecer.

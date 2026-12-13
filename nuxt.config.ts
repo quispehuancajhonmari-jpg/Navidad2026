@@ -45,7 +45,11 @@ export default defineNuxtConfig({
     devOptions: { enabled: false },
     client: {
       registerPlugin: true,
-      installPrompt: true,
+      // String = the localStorage key the library uses to remember "don't ask
+      // again" (`cancelInstall`). The key was renamed so devices that dismissed
+      // an older banner get the native prompt back. Never call `cancelInstall`
+      // from a dismiss action: it also disables the login install button.
+      installPrompt: 'amigo-secreto:install-prompt',
       periodicSyncForUpdates: 0,
     },
     manifest: {

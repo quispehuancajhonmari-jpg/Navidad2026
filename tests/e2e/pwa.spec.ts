@@ -24,7 +24,16 @@ test.describe('PWA (build de producción)', () => {
     'Requiere PWA_E2E=1 y un build de producción (pnpm build && pnpm preview --port 3001).',
   )
 
-  test('el manifest declara la app instalable y los iconos existen', async ({ request }) => {
+  test('el manifest declara la app instalable y los iconos existen', async ({ request, page }) => {
+    // The manifest link must be in the server-rendered head: without it Chrome
+    // never fires `beforeinstallprompt` and the install button can only show
+    // the manual steps.
+    await page.goto('/login')
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
+      'href',
+      '/manifest.webmanifest',
+    )
+
     const response = await request.get('/manifest.webmanifest')
     expect(response.status()).toBe(200)
     expect(response.headers()['content-type']).toContain('application/manifest+json')

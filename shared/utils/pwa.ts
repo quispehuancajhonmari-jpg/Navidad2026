@@ -47,8 +47,9 @@ export type InstallCtaInput = {
  * Login-screen install call to action.
  *
  * - `install`: the native prompt is available, show "Descargar app".
- * - `help`: no native prompt (yet), but it is an Android device, so show the
- *   manual Chrome steps instead of hiding the feature.
+ * - `help`: no native prompt (yet) on Android. The button is still offered
+ *   because the event can arrive after hydration, but tapping it always tries
+ *   the native prompt first; the manual Chrome steps are only a last resort.
  * - `hidden`: already installed, still hydrating, or a platform where there
  *   is nothing useful to offer.
  */
