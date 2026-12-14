@@ -17,9 +17,21 @@ describe('loginSchema', () => {
     if (result.success) expect(result.data.username).toBe('maria')
   })
 
+  it('acepta usuarios con espacios y caracteres del español', () => {
+    const result = loginSchema.safeParse({
+      username: '  María   Pérez ',
+      password: 'secreto123',
+    })
+    expect(result.success).toBe(true)
+    if (result.success) expect(result.data.username).toBe('maría pérez')
+  })
+
   it('rechaza usuarios demasiado cortos o con caracteres no permitidos', () => {
     expect(loginSchema.safeParse({ username: 'ab', password: 'secreto123' }).success).toBe(false)
-    expect(loginSchema.safeParse({ username: 'maria gomez', password: 'secreto123' }).success).toBe(
+    expect(loginSchema.safeParse({ username: 'maria😊', password: 'secreto123' }).success).toBe(
+      false,
+    )
+    expect(loginSchema.safeParse({ username: 'maria|gomez', password: 'secreto123' }).success).toBe(
       false,
     )
   })

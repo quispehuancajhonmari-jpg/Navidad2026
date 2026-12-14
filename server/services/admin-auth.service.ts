@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
 import { adminUserProvisionSchema } from '../../shared/schemas/admin'
 import { hashPassword, verifyPassword } from '../utils/password'
-import { normalizeUsername } from '../utils/identity'
+import { normalizeUsername } from '../../shared/utils/username'
 import { useSupabaseAdmin, usernameToInternalEmail } from '../utils/supabase'
 import { requireAdminUser } from './auth.service'
 import { recordAdminAction } from './audit.service'

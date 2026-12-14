@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildInternalEmail, normalizeUsername } from '../../server/utils/identity'
+import { buildInternalEmail } from '../../server/utils/identity'
+import { normalizeUsername } from '../../shared/utils/username'
 import { hashPassword, verifyPassword } from '../../server/utils/password'
 import {
   sessionVersionFor,
@@ -8,14 +9,32 @@ import {
 } from '../../server/utils/session-version'
 
 describe('identity helpers', () => {
-  it('normaliza el usuario a minúsculas y sin espacios', () => {
+  it('normaliza el usuario a minúsculas y espacios simples', () => {
     expect(normalizeUsername('  Maria.Gomez ')).toBe('maria.gomez')
+    expect(normalizeUsername('  Maria   Gomez ')).toBe('maria gomez')
+    expect(normalizeUsername('María Pérez')).toBe('maría pérez')
+  })
+
+  it('unifica acentos precompuestos y combinados (NFC)', () => {
+    expect(normalizeUsername('Jose\u0301')).toBe('josé')
+    expect(normalizeUsername('Jose\u0301')).toBe(normalizeUsername('José'))
   })
 
   it('construye el email interno a partir del usuario normalizado', () => {
     expect(buildInternalEmail('  Maria.Gomez ', 'users.example.test')).toBe(
       'maria.gomez@users.example.test',
     )
+    expect(buildInternalEmail('María Pérez', 'users.example.test')).toBe(
+      'mar.C3.ADa.20p.C3.A9rez@users.example.test',
+    )
+  })
+
+  it('usa un hash determinista si el local-part supera el límite RFC', () => {
+    const long = 'á'.repeat(30)
+    const email = buildInternalEmail(long, 'users.example.test')
+    expect(email.startsWith('u.')).toBe(true)
+    expect(email.length < 128).toBe(true)
+    expect(buildInternalEmail(long, 'users.example.test')).toBe(email)
   })
 })
 

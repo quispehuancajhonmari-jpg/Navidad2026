@@ -3,7 +3,7 @@ import { deleteCookie, getCookie, getRequestProtocol, setCookie } from 'h3'
 import type { AuthUser } from '../../shared/types/auth'
 import { loginSchema, familyPasswordResetSchema } from '../../shared/schemas/auth'
 import { hashPassword } from '../utils/password'
-import { normalizeUsername } from '../utils/identity'
+import { normalizeUsername } from '../../shared/utils/username'
 import {
   SESSION_VERSION_COOKIE,
   sessionVersionFor,

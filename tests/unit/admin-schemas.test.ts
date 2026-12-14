@@ -25,11 +25,20 @@ describe('adminUserProvisionSchema', () => {
     expect(result.success).toBe(true)
   })
 
-  it('rechaza un usuario con espacios o tildes con un mensaje explicativo', () => {
-    expect(messagesFor({ ...validParticipant, username: 'maria gomez' }).username).toContain(
+  it('acepta usuarios con espacios y caracteres del español', () => {
+    const result = adminUserProvisionSchema.safeParse({
+      ...validParticipant,
+      username: '  María   Pérez ',
+    })
+    expect(result.success).toBe(true)
+    if (result.success) expect(result.data.username).toBe('maría pérez')
+  })
+
+  it('rechaza emoji y símbolos no admitidos con un mensaje explicativo', () => {
+    expect(messagesFor({ ...validParticipant, username: 'maria😊' }).username).toContain(
       'El usuario solo admite letras',
     )
-    expect(messagesFor({ ...validParticipant, username: 'mañana' }).username).toContain(
+    expect(messagesFor({ ...validParticipant, username: 'maria|gomez' }).username).toContain(
       'El usuario solo admite letras',
     )
   })
@@ -61,7 +70,7 @@ describe('adminUserProvisionSchema', () => {
   it('devuelve un detalle por campo para que la UI pueda señalarlo', () => {
     const issues = messagesFor({
       ...validParticipant,
-      username: 'maria gomez',
+      username: 'maria😊',
       password: 'corta',
     })
     expect(Object.keys(issues).sort()).toEqual(['password', 'username'])

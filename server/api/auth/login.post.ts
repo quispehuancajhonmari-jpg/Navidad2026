@@ -1,6 +1,6 @@
 import { loginWithUsernamePassword } from '../../services/auth.service'
 import { assertRateLimit, getRequestIp } from '../../utils/rate-limit'
-import { normalizeUsername } from '../../utils/identity'
+import { normalizeUsername } from '../../../shared/utils/username'
 
 export default defineEventHandler(async (event) => {
   const body = await readBody<{ username?: string; password?: string }>(event)

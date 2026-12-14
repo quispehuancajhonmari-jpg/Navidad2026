@@ -266,7 +266,7 @@ async function onSubmit() {
             label="Usuario"
             name="username"
             autocomplete="username"
-            placeholder="tu.usuario"
+            placeholder="tu usuario"
             required
             @focus="onUsernameFocus"
             @input="onUsernameInput"

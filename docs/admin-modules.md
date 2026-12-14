@@ -60,6 +60,8 @@ El guard de cliente (`app/middleware/admin.ts`) redirige a `/` cuando el usuario
 
 La **familia es obligatoria** para un participante: sin ella no se puede inscribir en ningún evento (`Participant has no family`). La UI la ofrece en un desplegable con el listado de familias, no como un UUID escrito a mano.
 
+El **usuario** admite letras del español (tildes, `ñ`, `ü`), números, punto, guion, guion bajo y espacios simples entre palabras. Se normaliza antes de guardar (`normalizeUsername` en `shared/utils/username.ts`): se recortan los extremos, se colapsan los espacios repetidos, se pasa a NFC y a minúsculas, así que «María Pérez» se guarda como `maría pérez`. El email interno de Supabase Auth se deriva de ese usuario normalizado, de modo que el login funciona igual con mayúsculas, tildes o espacios de más.
+
 La contraseña de un participante debe coincidir con la **contraseña compartida de su familia**; si la familia todavía no tiene credencial, el primer participante la fija.
 
 ### Errores de validación
@@ -72,7 +74,7 @@ El servidor valida el cuerpo con Zod y responde `400` con el detalle por campo:
   "statusMessage": "Invalid payload",
   "data": {
     "issues": [
-      { "path": "username", "message": "El usuario solo admite letras, números, punto, guion y guion bajo (sin espacios ni tildes)" },
+      { "path": "username", "message": "El usuario solo admite letras (con tildes y ñ), números, punto, guion, guion bajo y espacios simples entre palabras" },
       { "path": "password", "message": "La contraseña debe tener al menos 8 caracteres" }
     ]
   }

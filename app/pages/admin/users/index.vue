@@ -217,7 +217,7 @@ async function onDelete(id: string, username: string) {
           label="Usuario"
           name="username"
           v-model="newUsername"
-          placeholder="seed.p01"
+          placeholder="maría pérez"
           required
           :error="createErrors.errorFor('username')"
         />
@@ -241,6 +241,9 @@ async function onDelete(id: string, username: string) {
             {{ family.name }}
           </option>
         </AppSelect>
+        <p class="col-span-full text-xs text-slate-500">
+          El usuario admite letras con tildes y ñ, números, punto, guion, guion bajo y espacios simples. Se guarda en minúsculas: «María Pérez» queda como «maría pérez».
+        </p>
         <p class="col-span-full text-xs text-slate-500">
           La familia es obligatoria: los participantes se asignan a una familia y usan la contraseña definida en la familia.
         </p>
