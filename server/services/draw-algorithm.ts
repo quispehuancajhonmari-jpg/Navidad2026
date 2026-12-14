@@ -8,10 +8,13 @@
  *   - RS-04: nobody is assigned to themselves.
  *   - RS-05: families do not constrain the algorithm.
  *   - RS-06: assignments between different gender categories are maximized
- *            whenever that is mathematically possible.
+ *            as much as the ring structure allows.
  *   - RS-07/RS-08: the category is explicit; `neutral` imposes no restriction.
  *   - RS-09: when the gender preferences cannot be fully satisfied the
  *            exceptions are documented in the report.
+ *   - RS-10 (ring): for n >= 3 the draw forms a SINGLE cycle covering everyone
+ *            (A->B->C->...->A), so nobody gives back to the person they receive
+ *            from. For n == 2 the mutual pair is the only possibility.
  *   - RS-15: an odd number of participants is reported but never blocks.
  *
  * The module is pure (no I/O, no Nuxt, no database): given the same inputs
@@ -137,6 +140,86 @@ function shuffle<T>(items: T[], random: () => number): T[] {
   return result
 }
 
+function edgeCost(a: GenderCategory, b: GenderCategory): number {
+  if (a === 'neutral' || b === 'neutral') return COST_EXCEPTION
+  return a === b ? COST_EXCEPTION : COST_PREFERRED
+}
+
+function cycleScore(order: DrawParticipantInput[]): number {
+  // Lower is better (number of non-cross pairs). For n<=1 irrelevant.
+  let cost = 0
+  const n = order.length
+  for (let i = 0; i < n; i += 1) {
+    const giver = order[i]!
+    const receiver = order[(i + 1) % n]!
+    cost += edgeCost(giver.genderCategory, receiver.genderCategory)
+  }
+  return cost
+}
+
+/**
+ * Improves a cyclic order with a deterministic local search (2-opt on the ring).
+ * 2-opt reverses a segment, which replaces two edges; we keep the change only
+ * when it reduces gender cost, so the preference (RS-06) never degrades.
+ */
+function improveCycle(order: DrawParticipantInput[]): DrawParticipantInput[] {
+  const n = order.length
+  if (n < 4) return order
+  const best = [...order]
+  let bestCost = cycleScore(best)
+  let improved = true
+  while (improved) {
+    improved = false
+    for (let i = 0; i < n - 1; i += 1) {
+      for (let k = i + 2; k < n; k += 1) {
+        if (i === 0 && k === n - 1) continue // would break the only two edges into same cycle reversed
+        const next = best.slice(0, i + 1)
+          .concat(best.slice(i + 1, k + 1).reverse())
+          .concat(best.slice(k + 1))
+        const nextCost = cycleScore(next)
+        if (nextCost < bestCost) {
+          best.splice(0, best.length, ...next)
+          bestCost = nextCost
+          improved = true
+        }
+      }
+    }
+  }
+  return best
+}
+
+/**
+ * Builds a single-cycle assignment (Hamiltonian ring).
+ * Tries several deterministic candidates and keeps the one with the best gender
+ * score; ties are broken by the seeded shuffle order (stable randomness).
+ */
+function buildSingleCycle(
+  participants: DrawParticipantInput[],
+  random: () => number,
+): DrawParticipantInput[] {
+  const n = participants.length
+  if (n <= 2) return [...participants]
+
+  const attempts = Math.min(400, Math.max(60, n * n))
+  const counts = countCategories(participants)
+  const maxPossible = maxCrossGenderPairs(counts.female, counts.male, counts.neutral)
+  let best: DrawParticipantInput[] | null = null
+  let bestCost = Number.POSITIVE_INFINITY
+
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const candidate = improveCycle(shuffle(participants, random))
+    const cost = cycleScore(candidate)
+    if (cost < bestCost) {
+      best = candidate
+      bestCost = cost
+      const cross = n - cost
+      if (cross >= maxPossible) break // cannot beat the theoretical maximum
+    }
+  }
+
+  return best ?? shuffle(participants, random)
+}
+
 /**
  * Hungarian algorithm (Jonker-Volgenant style, O(n^3)). Returns, for every
  * row, the column that minimizes the total cost.
@@ -200,21 +283,49 @@ export function solveAssignment(cost: number[][]): number[] {
   return assignment
 }
 
-/** Cost of a pair: 0 when the preference is met, 1 when it is not. */
-function pairCost(a: GenderCategory, b: GenderCategory): number {
-  if (a === 'neutral' || b === 'neutral') return COST_EXCEPTION
-  return a === b ? COST_EXCEPTION : COST_PREFERRED
+function cycleStats(assignments: DrawAssignmentPair[]): {
+  cycleCount: number
+  largestCycleSize: number
+  mutualPairs: number
+} {
+  const next = new Map<string, string>()
+  for (const a of assignments) next.set(a.giverId, a.receiverId)
+  const seen = new Set<string>()
+  let cycleCount = 0
+  let largestCycleSize = 0
+  let twoCycles = 0
+
+  for (const start of next.keys()) {
+    if (seen.has(start)) continue
+    // walk the cycle
+    const cycle: string[] = []
+    let cur: string | undefined = start
+    while (cur && !seen.has(cur)) {
+      seen.add(cur)
+      cycle.push(cur)
+      cur = next.get(cur)
+    }
+    // only count if we closed a cycle starting at 'start' (it always will in a valid derangement/permutation)
+    if (cycle.length > 0) {
+      cycleCount += 1
+      if (cycle.length > largestCycleSize) largestCycleSize = cycle.length
+      if (cycle.length === 2) twoCycles += 1
+    }
+  }
+  return { cycleCount, largestCycleSize, mutualPairs: twoCycles }
 }
 
 /**
  * Runs the draw.
  *
- * The optimization is expressed as a minimum cost assignment problem:
- * every participant gives to exactly one participant and receives from
- * exactly one, the self-assignment is forbidden and the cost of a pair is 0
- * when the categories differ and 1 otherwise. The minimum total cost is
- * therefore the minimum number of pairs that do not respect the preference,
- * which is equivalent to maximizing the number of cross-category pairs.
+ * Structural rule (single ring): for n >= 3 participants the assignment is a
+ * single Hamiltonian cycle covering everyone (A -> B -> ... -> A). This means
+ * nobody gives back to the person they receive from and the chain never breaks.
+ * For n == 2 the only valid solution is the mutual pair.
+ *
+ * Gender preference (RS-06) is optimized within that ring: several deterministic
+ * candidate rings are evaluated and the one with the most cross-category edges
+ * is kept (same seed => same result).
  */
 export function generateDraw(
   participants: DrawParticipantInput[],
@@ -231,22 +342,13 @@ export function generateDraw(
   }
 
   const random = createRandom(seed)
-  const ordered = shuffle(participants, random)
+  const ordered = buildSingleCycle(participants, random)
 
   const size = ordered.length
-  const cost: number[][] = Array.from({ length: size }, () => new Array<number>(size).fill(0))
-  for (let i = 0; i < size; i += 1) {
-    for (let j = 0; j < size; j += 1) {
-      cost[i]![j] = i === j ? COST_FORBIDDEN : pairCost(ordered[i]!.genderCategory, ordered[j]!.genderCategory)
-    }
-  }
-
-  const assignment = solveAssignment(cost)
-
   const assignments: DrawAssignmentPair[] = []
   for (let i = 0; i < size; i += 1) {
     const giver = ordered[i]!
-    const receiver = ordered[assignment[i]!]!
+    const receiver = ordered[(i + 1) % size]!
     if (giver.id === receiver.id) {
       throw new DrawInputError('The algorithm produced a self-assignment')
     }
@@ -313,11 +415,21 @@ export function buildDrawReport(
     categoryCounts.neutral,
   )
   const oddParticipants = participants.length % 2 === 1
+  const { cycleCount, largestCycleSize, mutualPairs } = cycleStats(assignments)
   const warnings: string[] = []
 
   if (oddParticipants) {
     warnings.push(
       `El número de participantes es impar (${participants.length}). El sorteo se ha realizado igualmente.`,
+    )
+  }
+  if (participants.length <= 2) {
+    warnings.push('Solo hay 2 participantes: la única asignación posible es mutua (A recibe de B y B de A).')
+  } else if (cycleCount === 1) {
+    warnings.push('Todos los participantes quedaron en un solo ciclo (nadie recibe de la misma persona a quien le regala).')
+  } else {
+    warnings.push(
+      `El sorteo quedó en ${cycleCount} ciclos (el mayor tiene ${largestCycleSize} personas) y ${mutualPairs} intercambio(s) mutuo(s).`,
     )
   }
   if (sameGenderPairs > 0) {
@@ -354,6 +466,9 @@ export function buildDrawReport(
     maxPossibleCrossGenderPairs: maxPossible,
     maximized: crossGenderPairs === maxPossible,
     oddParticipants,
+    cycleCount,
+    largestCycleSize,
+    mutualPairs,
     categoryCounts,
     warnings,
     exceptions,

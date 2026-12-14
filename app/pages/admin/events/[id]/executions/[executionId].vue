@@ -86,7 +86,7 @@ const report = computed(() => execution.value?.report ?? null)
           </span>
         </div>
 
-        <dl class="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <dl class="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-5">
           <div class="rounded-xl border border-emerald-900/10 bg-slate-50/70 p-3.5">
             <dt class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Pares con categoría distinta</dt>
             <dd class="mt-1 font-mono text-lg font-bold text-slate-900" data-testid="draw-cross-pairs">
@@ -107,6 +107,15 @@ const report = computed(() => execution.value?.report ?? null)
               {{ report.neutralPairs }}
             </dd>
             <p class="mt-0.5 text-[11px] text-slate-500">Sin restricción de género</p>
+          </div>
+          <div class="rounded-xl border border-emerald-900/10 bg-slate-50/70 p-3.5">
+            <dt class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Cadena del sorteo</dt>
+            <dd class="mt-1 font-mono text-lg font-bold text-slate-900" data-testid="draw-cycle-count">
+              {{ report.cycleCount ?? '—' }}
+            </dd>
+            <p class="mt-0.5 text-[11px] text-slate-500">
+              {{ (report.cycleCount ?? 0) === 1 ? 'Un solo ciclo (sin devolverse)' : `ciclo(s) · ${report.mutualPairs ?? 0} mutuo(s)` }}
+            </p>
           </div>
           <div class="rounded-xl border border-emerald-900/10 bg-slate-50/70 p-3.5">
             <dt class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Participantes</dt>

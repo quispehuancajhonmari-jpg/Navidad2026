@@ -54,6 +54,8 @@
 
 **RS-06.** El algoritmo intentará maximizar las asignaciones entre categorías de género diferentes siempre que sea matemáticamente posible.
 
+**RS-06a.** Para 3 o más participantes, el sorteo formará un **único ciclo** que incluya a todos (`A → B → C → ... → A`): nadie recibe de la misma persona a quien le regala y la cadena no se rompe en parejas. Para 2 participantes la única asignación posible es mutua. La preferencia de género (RS-06) se optimiza dentro de ese ciclo.
+
 **RS-07.** La categoría de género será declarada explícitamente para el evento. No se inferirá a partir del nombre.
 
 **RS-08.** Una categoría no especificada será neutral y no impondrá restricciones.

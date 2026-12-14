@@ -46,6 +46,12 @@ export type DrawReport = {
   maxPossibleCrossGenderPairs: number
   maximized: boolean
   oddParticipants: boolean
+  /** Number of disjoint assignment cycles (1 = everyone in one ring). */
+  cycleCount: number
+  /** Size of the largest cycle. */
+  largestCycleSize: number
+  /** Mutual pairs (A->B and B->A), i.e. 2-cycles. */
+  mutualPairs: number
   categoryCounts: Record<GenderCategory, number>
   warnings: string[]
   exceptions: DrawException[]
