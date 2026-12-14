@@ -801,6 +801,7 @@ async function main(): Promise<void> {
       'draw_executions',
       'assignments',
       'draw_presentations',
+      'event_details',
       'profiles',
       'families',
       'family_credentials',

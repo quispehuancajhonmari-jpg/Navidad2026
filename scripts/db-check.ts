@@ -56,6 +56,11 @@ const TABLES: Array<{ table: string; columns: string }> = [
       'id, execution_id, participant_id, animation_duration_ms, reveal_at, presentation_status, started_at, completed_at, created_at',
   },
   {
+    table: 'event_details',
+    columns:
+      'event_id, description, location_name, location_address, location_description, location_maps_url, schedule, children, football_teams, created_at, updated_at',
+  },
+  {
     table: 'audit_log',
     columns: 'id, actor_id, action, entity_type, entity_id, metadata, created_at',
   },

@@ -100,6 +100,17 @@ export function useAdmin() {
     return adminFetch<{ event: EventSummary }>(`/events/${id}`, { method: 'PATCH', body })
   }
 
+  async function getEventDetails(id: string) {
+    return adminFetch<{ details: EventDetails }>(`/events/${id}/details`)
+  }
+
+  async function updateEventDetails(id: string, body: unknown) {
+    return adminFetch<{ details: EventDetails }>(`/events/${id}/details`, {
+      method: 'PATCH',
+      body,
+    })
+  }
+
   async function deleteEvent(id: string) {
     return adminFetch<{ ok: boolean }>(`/events/${id}`, { method: 'DELETE' })
   }
@@ -223,6 +234,8 @@ export function useAdmin() {
     getEvent,
     createEvent,
     updateEvent,
+    getEventDetails,
+    updateEventDetails,
     deleteEvent,
     setEventStatus,
     listEnrollments,

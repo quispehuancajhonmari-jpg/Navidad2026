@@ -505,6 +505,8 @@ const statusOptions = computed(() => {
       </div>
     </section>
 
+    <EventDetailsPanel :event-id="eventId" :enrollments="enrollments" />
+
     <section class="stagger-3 relative overflow-hidden rounded-2xl border border-emerald-900/10 bg-white/95 p-5 shadow-sm sm:p-6">
       <div aria-hidden="true" class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 via-red-500 to-emerald-600" />
 

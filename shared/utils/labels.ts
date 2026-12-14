@@ -99,6 +99,7 @@ export const AUDIT_ACTION_LABELS: Record<string, StatusLabel> = {
   'event.update': { label: 'Evento actualizado', tone: 'info' },
   'event.status': { label: 'Estado del evento cambiado', tone: 'info' },
   'event.delete': { label: 'Evento eliminado', tone: 'danger' },
+  'event.details.update': { label: 'Información del evento actualizada', tone: 'info' },
   'enrollment.create': { label: 'Participante inscrito', tone: 'success' },
   'enrollment.bulk': { label: 'Inscripción en bloque', tone: 'info' },
   'enrollment.update': { label: 'Inscripción actualizada', tone: 'info' },
@@ -175,6 +176,7 @@ const METADATA_KEY_LABELS: Record<string, string> = {
   enrolled: 'Inscritos',
   skipped: 'Omitidos',
   fields: 'Campos',
+  sections: 'Secciones',
   updatedMembers: 'Miembros actualizados',
   executionNumber: 'Ejecución',
   algorithmVersion: 'Algoritmo',
@@ -202,6 +204,10 @@ const FIELD_LABELS: Record<string, string> = {
   genderCategory: 'Género',
   membershipStatus: 'Estado de inscripción',
   password: 'Contraseña',
+  location: 'Ubicación',
+  schedule: 'Cronograma',
+  children: 'Niñas y niños',
+  footballTeams: 'Equipos de fútbol',
 }
 
 function metadataValue(key: string, value: unknown): string {

@@ -5,6 +5,7 @@ import type { SantaMood } from '~/components/SantaClaus.vue'
 import type { ParticipantEventState } from '../../../shared/types/presentation'
 import { apiErrorMessage } from '../../../shared/utils/api-error'
 import { isPresentationActivePhase } from '../../../shared/utils/pwa'
+import type { EventDetails } from '../../../shared/types/event-details'
 
 /**
  * Vista del participante (Fase 5): estado del evento, ruleta individual y
@@ -37,6 +38,26 @@ const { data: initial, error: initialError } = await useAsyncData(
   `participant-presentation-${eventId}`,
   () => requestFetch<ParticipantEventState>(`/api/participant/events/${eventId}/presentation`),
 )
+
+const { data: detailsData } = await useAsyncData(`participant-event-details-${eventId}`, () =>
+  requestFetch<{ details: EventDetails }>(`/api/participant/events/${eventId}/details`),
+)
+const eventDetails = computed(() => detailsData.value?.details ?? null)
+const hasEventDetails = computed(() => {
+  const details = eventDetails.value
+  if (!details) return false
+  return Boolean(
+    details.description?.trim() ||
+      details.location.name?.trim() ||
+      details.location.address?.trim() ||
+      details.location.description?.trim() ||
+      details.location.mapsUrl?.trim() ||
+      details.schedule.length ||
+      details.children.girls.length ||
+      details.children.boys.length ||
+      details.footballTeams.length,
+  )
+})
 
 /** Estado vivo de la presentación (el servidor es la autoridad). */
 const state = ref<ParticipantEventState | null>(initial.value ?? null)
@@ -462,6 +483,12 @@ const phaseDescription = computed(() => {
         </div>
       </div>
     </section>
+
+    <EventDetailsSections
+      v-if="hasEventDetails && eventDetails"
+      :details="eventDetails"
+      title="Información del evento"
+    />
 
     <LoadingSpinner
       v-else-if="!initialError && !loadError"
