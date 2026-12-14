@@ -3,7 +3,7 @@ import { deleteCookie, getCookie, getRequestProtocol, setCookie } from 'h3'
 import type { AuthUser } from '../../shared/types/auth'
 import { loginSchema, familyPasswordResetSchema } from '../../shared/schemas/auth'
 import { hashPassword } from '../utils/password'
-import { normalizeUsername } from '../../shared/utils/username'
+import { foldUsername, normalizeUsername } from '../../shared/utils/username'
 import {
   SESSION_VERSION_COOKIE,
   sessionVersionFor,
@@ -72,18 +72,37 @@ function hasCurrentSessionVersion(event: H3Event, profile: ProfileRow): boolean 
 
 async function getProfileByUsername(event: H3Event, username: string): Promise<ProfileRow | null> {
   const admin = useSupabaseAdmin(event)
+  const normalized = normalizeUsername(username)
   const { data, error } = await admin
     .from('profiles')
     .select(
       'id, username, display_name, account_type, status, family_id, sessions_valid_after',
     )
-    .eq('username', normalizeUsername(username))
+    .eq('username', normalized)
     .maybeSingle()
 
   if (error) {
     throw createError({ statusCode: 500, statusMessage: 'Failed to load profile' })
   }
-  return (data as ProfileRow | null) ?? null
+  if (data) return data as ProfileRow
+
+  // Fallback: permite iniciar sesión aunque se escriba con/sin acentos.
+  // Ej: guardado "maría" y el usuario ingresa "maria" (o al revés).
+  const folded = foldUsername(username)
+  const { data: candidates, error: candidatesError } = await admin
+    .from('profiles')
+    .select('id, username, display_name, account_type, status, family_id, sessions_valid_after')
+
+  if (candidatesError) {
+    throw createError({ statusCode: 500, statusMessage: 'Failed to load profile' })
+  }
+
+  const matches = ((candidates ?? []) as ProfileRow[]).filter(
+    (row) => foldUsername(row.username) === folded,
+  )
+  // Solo aceptamos cuando la coincidencia es única; si hay ambigüedad, no adivinamos.
+  if (matches.length === 1) return matches[0] ?? null
+  return null
 }
 
 async function getProfileById(event: H3Event, id: string): Promise<ProfileRow | null> {
@@ -118,7 +137,8 @@ export async function loginWithUsernamePassword(event: H3Event, input: unknown) 
     throw createError({ statusCode: 401, statusMessage: GENERIC_LOGIN_ERROR })
   }
 
-  const email = usernameToInternalEmail(event, username)
+  // Usar el nombre guardado (canónico) para que funcione aunque se escriba con/sin acento.
+  const email = usernameToInternalEmail(event, profile.username)
   const supabase = useSupabaseServer(event)
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })
 
@@ -247,3 +267,4 @@ export async function resetFamilyPassword(event: H3Event, input: unknown) {
   // The app-level session version is the authority for invalidation on this server.
   return { ok: true, familyId, updatedMembers: memberRows.length, sessionsRevokedAt: revokedAt }
 }
+

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildInternalEmail } from '../../server/utils/identity'
-import { normalizeUsername } from '../../shared/utils/username'
+import { foldUsername, normalizeUsername } from '../../shared/utils/username'
 import { hashPassword, verifyPassword } from '../../server/utils/password'
 import {
   sessionVersionFor,
@@ -18,6 +18,13 @@ describe('identity helpers', () => {
   it('unifica acentos precompuestos y combinados (NFC)', () => {
     expect(normalizeUsername('Jose\u0301')).toBe('josé')
     expect(normalizeUsername('Jose\u0301')).toBe(normalizeUsername('José'))
+  })
+
+
+  it('foldUsername ignora acentos para comparar login', () => {
+    expect(foldUsername('María')).toBe('maria')
+    expect(foldUsername('  MARIA  ')).toBe('maria')
+    expect(foldUsername('José  Ñuñez')).toBe('jose nunez')
   })
 
   it('construye el email interno a partir del usuario normalizado', () => {
