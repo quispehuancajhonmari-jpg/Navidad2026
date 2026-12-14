@@ -169,9 +169,9 @@ grant all on public.profiles to service_role;
 -- Fresh environments must create the admin in Supabase Auth first (see docs/auth-prototype-step1.md).
 do $$
 begin
-  if exists (select 1 from auth.users where id = 'dd9cfec2-0970-464e-ab3c-b14b8afb45b0') then
+  if exists (select 1 from auth.users where id = 'bb49397e-7f55-461f-9d7c-8dcab60e5b3a') then
     insert into public.profiles (id, username, display_name, account_type, status, family_id)
-    values ('', 'admin', 'Administrador', 'admin', 'active', null)
+    values ('bb49397e-7f55-461f-9d7c-8dcab60e5b3a', 'jhonadmin', 'Administrador', 'admin', 'active', null)
     on conflict (id) do nothing;
   end if;
 end $$;
