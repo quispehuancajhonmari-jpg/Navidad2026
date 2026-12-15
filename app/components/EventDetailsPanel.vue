@@ -92,7 +92,9 @@ function toChildDraft(child: EventChild) {
 }
 
 function fromChildDraft(child: { name: string; age: string }): EventChild {
-  const trimmedAge = child.age.trim()
+  // Vue convierte el valor de <input type="number"> a número: normalizamos
+  // antes de trim() para que funcione con o sin edad.
+  const trimmedAge = String(child.age ?? '').trim()
   const age = trimmedAge === '' ? null : Number(trimmedAge)
   return {
     name: child.name.trim(),
