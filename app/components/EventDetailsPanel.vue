@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarClock, Gift, MapPin, Plus, Shirt, Trash2, Users } from '@lucide/vue'
+import { CalendarClock, Gift, MapPin, Plus, Shirt, Snowflake, Sparkles, Star, TreePine, Trash2, Users } from '@lucide/vue'
 import type { EnrollmentSummary } from '../../shared/types/admin'
 import type { EventChild, EventDetails } from '../../shared/types/event-details'
 import { EMPTY_EVENT_DETAILS } from '../../shared/types/event-details'
@@ -269,20 +269,32 @@ const hasAnyDetails = computed(() => {
 </script>
 
 <template>
-  <section class="stagger-3 relative overflow-hidden rounded-2xl border border-emerald-900/10 bg-white/95 p-5 shadow-sm sm:p-6">
-    <div aria-hidden="true" class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-600 via-amber-400 to-red-500" />
+  <section class="stagger-3 relative overflow-hidden rounded-2xl border border-amber-300/40 bg-[#fffdf8] shadow-sm">
+    <div aria-hidden="true" class="candy-stripe absolute inset-x-0 top-0 h-1.5 opacity-90" />
 
-    <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 class="text-sm font-semibold text-slate-900">Información para participantes</h2>
-        <p class="mt-1 text-xs text-slate-500">
-          Esta información aparece debajo de la ruleta en la página del participante. No afecta al sorteo.
-        </p>
+    <div class="relative overflow-hidden bg-gradient-to-br from-[#06281f] via-[#0b4a36] to-[#0e5c3f] px-5 py-5 sm:px-6">
+      <Snowflake aria-hidden="true" class="spin-slow pointer-events-none absolute -right-4 -top-4 size-20 text-white/[0.06]" />
+      <TreePine aria-hidden="true" class="pointer-events-none absolute -bottom-2 right-16 size-16 text-emerald-200/[0.07]" />
+      <div class="relative z-10 flex flex-wrap items-start justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <span class="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300 ring-1 ring-amber-300/30">
+            <Sparkles class="size-5" aria-hidden="true" />
+          </span>
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-300/90">Para el evento</p>
+            <h2 class="mt-0.5 text-base font-bold tracking-tight text-white sm:text-lg">Información para participantes</h2>
+            <p class="mt-1 max-w-2xl text-xs leading-relaxed text-emerald-100/75">
+              Esta información aparece debajo de la ruleta en la página del participante. No afecta al sorteo.
+            </p>
+          </div>
+        </div>
+        <AppButton variant="secondary" size="sm" class="!border-white/20 !bg-white/10 !text-white hover:!bg-white/20" :loading="refreshingDetails" @click="refreshDetails">
+          Actualizar
+        </AppButton>
       </div>
-      <AppButton variant="ghost" size="sm" :loading="refreshingDetails" @click="refreshDetails">
-        Actualizar
-      </AppButton>
     </div>
+
+    <div class="space-y-4 p-5 sm:p-6">
 
     <AppAlert v-if="loadError" variant="error" title="No se pudo cargar la información">
       {{ apiErrorMessage(loadError, 'Comprueba que la migración event_details esté aplicada.') }}
@@ -290,137 +302,161 @@ const hasAnyDetails = computed(() => {
 
     <div class="space-y-4">
       <!-- Descripción -->
-      <article class="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4">
-        <div class="flex items-start justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <Gift class="size-4 text-emerald-700" aria-hidden="true" />
+      <article class="overflow-hidden rounded-2xl border border-amber-300/40 bg-[#fffdf8] shadow-sm">
+        <div class="flex items-start justify-between gap-3 bg-gradient-to-r from-[#0b3d2e] via-[#14533d] to-[#1a5c45] px-4 py-3.5">
+          <div class="flex items-center gap-3">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300 ring-1 ring-amber-300/30">
+              <Gift class="size-4" aria-hidden="true" />
+            </span>
             <div>
-              <h3 class="text-sm font-semibold text-slate-900">Descripción</h3>
-              <p class="text-xs text-slate-500">Mensaje o indicaciones generales del evento.</p>
+              <h3 class="text-sm font-semibold text-white">Descripción</h3>
+              <p class="text-[11px] text-emerald-100/70">Mensaje o indicaciones generales del evento.</p>
             </div>
           </div>
-          <AppButton variant="ghost" size="sm" @click="editing === 'description' ? cancelEdit() : startEdit('description')">
+          <AppButton variant="secondary" size="sm" class="!border-white/20 !bg-white/10 !text-white hover:!bg-white/20" @click="editing === 'description' ? cancelEdit() : startEdit('description')">
             {{ editing === 'description' ? 'Cancelar' : (details.description ? 'Editar' : 'Agregar') }}
           </AppButton>
         </div>
 
-        <p v-if="editing !== 'description'" class="mt-3 whitespace-pre-line text-sm text-slate-700">
-          {{ details.description || 'Sin descripción.' }}
-        </p>
+        <div class="p-4">
+          <p v-if="editing !== 'description'" class="whitespace-pre-line text-[15px] leading-7 text-emerald-950/85">
+            <span v-if="details.description">{{ details.description }}</span>
+            <span v-else class="text-sm text-slate-500">Sin descripción.</span>
+          </p>
 
-        <form v-else class="mt-4 space-y-3" @submit.prevent="saveSection('description')">
-          <AppTextarea
-            v-model="draftDescription"
-            label="Descripción del evento"
-            name="eventDescription"
-            :rows="5"
-            :maxlength="4000"
-            placeholder="Ej. Traer un detalle, llegar puntual, etc."
-          />
-          <AppAlert v-if="sectionError" variant="error">{{ sectionError }}</AppAlert>
-          <AppButton type="submit" :loading="savingSection === 'description'">Guardar descripción</AppButton>
-        </form>
+          <form v-else class="space-y-3" @submit.prevent="saveSection('description')">
+            <AppTextarea
+              v-model="draftDescription"
+              label="Descripción del evento"
+              name="eventDescription"
+              :rows="5"
+              :maxlength="4000"
+              placeholder="Ej. Traer un detalle, llegar puntual, etc."
+            />
+            <AppAlert v-if="sectionError" variant="error">{{ sectionError }}</AppAlert>
+            <AppButton type="submit" :loading="savingSection === 'description'">Guardar descripción</AppButton>
+          </form>
+        </div>
       </article>
 
       <!-- Ubicación -->
-      <article class="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4">
-        <div class="flex items-start justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <MapPin class="size-4 text-red-700" aria-hidden="true" />
+      <article class="overflow-hidden rounded-2xl border border-amber-300/40 bg-[#fffdf8] shadow-sm">
+        <div class="flex items-start justify-between gap-3 bg-gradient-to-r from-[#5c141b] via-[#7a1c24] to-[#8b2a1f] px-4 py-3.5">
+          <div class="flex items-center gap-3">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-300/20 text-amber-200 ring-1 ring-amber-200/30">
+              <MapPin class="size-4" aria-hidden="true" />
+            </span>
             <div>
-              <h3 class="text-sm font-semibold text-slate-900">Ubicación y QR</h3>
-              <p class="text-xs text-slate-500">Dirección, enlace de Google Maps y QR visible.</p>
+              <h3 class="text-sm font-semibold text-white">Ubicación y QR</h3>
+              <p class="text-[11px] text-red-100/75">Dirección, enlace de Google Maps y QR visible.</p>
             </div>
           </div>
-          <AppButton variant="ghost" size="sm" @click="editing === 'location' ? cancelEdit() : startEdit('location')">
+          <AppButton variant="secondary" size="sm" class="!border-white/20 !bg-white/10 !text-white hover:!bg-white/20" @click="editing === 'location' ? cancelEdit() : startEdit('location')">
             {{ editing === 'location' ? 'Cancelar' : (hasAnyDetails && (details.location.address || details.location.mapsUrl) ? 'Editar' : 'Agregar') }}
           </AppButton>
         </div>
 
-        <div v-if="editing !== 'location'" class="mt-3 grid gap-4 md:grid-cols-[minmax(0,1fr)_auto]">
-          <div class="space-y-1 text-sm text-slate-700">
-            <p v-if="details.location.name" class="font-medium text-slate-900">{{ details.location.name }}</p>
-            <p v-if="details.location.address">{{ details.location.address }}</p>
-            <p v-if="details.location.description" class="whitespace-pre-line text-slate-600">{{ details.location.description }}</p>
-            <p v-if="!details.location.name && !details.location.address && !details.location.description && !details.location.mapsUrl" class="text-slate-500">Sin ubicación.</p>
-            <a
-              v-if="resolveEventMapsUrl({ mapsUrl: details.location.mapsUrl, address: details.location.address })"
-              :href="resolveEventMapsUrl({ mapsUrl: details.location.mapsUrl, address: details.location.address }) || undefined"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-2 pt-1 font-semibold text-emerald-700 hover:underline"
-            >
-              Abrir en Google Maps
-            </a>
+        <div class="p-4">
+          <div v-if="editing !== 'location'" class="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
+            <div class="space-y-2 text-sm text-slate-700">
+              <p v-if="details.location.name" class="flex items-start gap-2 text-base font-bold text-emerald-950">
+                <span aria-hidden="true" class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-red-500"></span>
+                <span>{{ details.location.name }}</span>
+              </p>
+              <p v-if="details.location.address" class="flex items-start gap-2 leading-6">
+                <MapPin class="mt-0.5 size-4 shrink-0 text-red-600" aria-hidden="true" />
+                <span>{{ details.location.address }}</span>
+              </p>
+              <p v-if="details.location.description" class="whitespace-pre-line rounded-xl bg-amber-50/70 px-3 py-2.5 text-sm leading-6 text-slate-700 ring-1 ring-amber-200/60">{{ details.location.description }}</p>
+              <p v-if="!details.location.name && !details.location.address && !details.location.description && !details.location.mapsUrl" class="text-slate-500">Sin ubicación.</p>
+              <a
+                v-if="resolveEventMapsUrl({ mapsUrl: details.location.mapsUrl, address: details.location.address })"
+                :href="resolveEventMapsUrl({ mapsUrl: details.location.mapsUrl, address: details.location.address }) || undefined"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-700 to-emerald-800 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:from-emerald-800 hover:to-emerald-900"
+              >
+                <MapPin class="size-4" aria-hidden="true" />
+                Abrir en Google Maps
+              </a>
+            </div>
+            <div class="flex justify-center md:justify-end">
+              <EventQrCode
+                v-if="resolveEventMapsUrl({ mapsUrl: details.location.mapsUrl, address: details.location.address })"
+                :url="resolveEventMapsUrl({ mapsUrl: details.location.mapsUrl, address: details.location.address })!"
+                label="QR de la ubicación"
+              />
+            </div>
           </div>
-          <EventQrCode
-            v-if="resolveEventMapsUrl({ mapsUrl: details.location.mapsUrl, address: details.location.address })"
-            :url="resolveEventMapsUrl({ mapsUrl: details.location.mapsUrl, address: details.location.address })!"
-            label="QR de la ubicación"
-          />
+
+          <form v-else class="space-y-3" @submit.prevent="saveSection('location')">
+            <div class="grid gap-3 sm:grid-cols-2">
+              <AppField v-model="draftLocationName" label="Nombre del lugar" name="locationName" placeholder="Ej. Casa de la familia" />
+              <AppField v-model="draftLocationAddress" label="Dirección" name="locationAddress" placeholder="Calle, número, ciudad" />
+            </div>
+            <AppTextarea
+              v-model="draftLocationDescription"
+              label="Descripción de la ubicación"
+              name="locationDescription"
+              :rows="3"
+              placeholder="Referencias, indicaciones de llegada, etc."
+            />
+            <AppField
+              v-model="draftLocationMapsUrl"
+              label="Enlace de Google Maps (opcional)"
+              name="locationMapsUrl"
+              type="url"
+              placeholder="https://maps.app.goo.gl/..."
+            />
+            <p class="text-xs text-slate-500">
+              Si no pegas un enlace, el QR se generará con la dirección.
+            </p>
+
+            <div v-if="mapsPreviewUrl()" class="rounded-xl border border-amber-200/70 bg-amber-50/30 p-4">
+              <p class="mb-3 text-xs font-semibold uppercase tracking-wider text-emerald-800">Vista previa del QR</p>
+              <EventQrCode :url="mapsPreviewUrl()!" label="QR de la ubicación" />
+            </div>
+
+            <AppAlert v-if="sectionError" variant="error">{{ sectionError }}</AppAlert>
+            <AppButton type="submit" :loading="savingSection === 'location'">Guardar ubicación</AppButton>
+          </form>
         </div>
-
-        <form v-else class="mt-4 space-y-3" @submit.prevent="saveSection('location')">
-          <div class="grid gap-3 sm:grid-cols-2">
-            <AppField v-model="draftLocationName" label="Nombre del lugar" name="locationName" placeholder="Ej. Casa de la familia" />
-            <AppField v-model="draftLocationAddress" label="Dirección" name="locationAddress" placeholder="Calle, número, ciudad" />
-          </div>
-          <AppTextarea
-            v-model="draftLocationDescription"
-            label="Descripción de la ubicación"
-            name="locationDescription"
-            :rows="3"
-            placeholder="Referencias, indicaciones de llegada, etc."
-          />
-          <AppField
-            v-model="draftLocationMapsUrl"
-            label="Enlace de Google Maps (opcional)"
-            name="locationMapsUrl"
-            type="url"
-            placeholder="https://maps.app.goo.gl/..."
-          />
-          <p class="text-xs text-slate-500">
-            Si no pegas un enlace, el QR se generará con la dirección.
-          </p>
-
-          <div v-if="mapsPreviewUrl()" class="rounded-xl border border-emerald-200/70 bg-white p-3">
-            <p class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">Vista previa del QR</p>
-            <EventQrCode :url="mapsPreviewUrl()!" label="QR de la ubicación" />
-          </div>
-
-          <AppAlert v-if="sectionError" variant="error">{{ sectionError }}</AppAlert>
-          <AppButton type="submit" :loading="savingSection === 'location'">Guardar ubicación</AppButton>
-        </form>
       </article>
 
       <!-- Cronograma -->
-      <article class="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4">
-        <div class="flex items-start justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <CalendarClock class="size-4 text-amber-700" aria-hidden="true" />
+      <article class="overflow-hidden rounded-2xl border border-amber-300/40 bg-[#fffdf8] shadow-sm">
+        <div class="flex items-start justify-between gap-3 bg-gradient-to-r from-[#7a4a00] via-[#925a06] to-[#a16207] px-4 py-3.5">
+          <div class="flex items-center gap-3">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-amber-100 ring-1 ring-white/20">
+              <CalendarClock class="size-4" aria-hidden="true" />
+            </span>
             <div>
-              <h3 class="text-sm font-semibold text-slate-900">Cronograma</h3>
-              <p class="text-xs text-slate-500">Horas y actividades del evento.</p>
+              <h3 class="text-sm font-semibold text-white">Cronograma</h3>
+              <p class="text-[11px] text-amber-100/75">Horas y actividades del evento.</p>
             </div>
           </div>
-          <AppButton variant="ghost" size="sm" @click="editing === 'schedule' ? cancelEdit() : startEdit('schedule')">
+          <AppButton variant="secondary" size="sm" class="!border-white/20 !bg-white/10 !text-white hover:!bg-white/20" @click="editing === 'schedule' ? cancelEdit() : startEdit('schedule')">
             {{ editing === 'schedule' ? 'Cancelar' : (details.schedule.length ? 'Editar' : 'Agregar') }}
           </AppButton>
         </div>
+        <div class="p-4">
 
-        <ul v-if="editing !== 'schedule'" class="mt-3 space-y-2">
+        <ul v-if="editing !== 'schedule'" class="space-y-2">
           <li
             v-for="(item, index) in details.schedule"
             :key="`${item.time}-${index}`"
-            class="flex gap-3 rounded-lg bg-white px-3 py-2 text-sm ring-1 ring-slate-200/80"
+            class="flex items-center gap-3 rounded-xl border border-amber-100 bg-gradient-to-r from-amber-50/60 to-white px-3 py-2.5 text-sm"
           >
-            <span class="font-mono font-semibold text-slate-900">{{ item.time }}</span>
-            <span class="text-slate-700">{{ item.title }}</span>
+            <span class="inline-flex min-w-[4.5rem] items-center justify-center rounded-lg bg-white px-2 py-1 font-mono text-sm font-bold text-emerald-900 ring-1 ring-amber-200/80">{{ item.time }}</span>
+            <span class="flex items-center gap-2 font-medium text-slate-800">
+              <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full" :class="index % 3 === 0 ? 'bg-red-500' : index % 3 === 1 ? 'bg-emerald-500' : 'bg-amber-400'"></span>
+              {{ item.title }}
+            </span>
           </li>
           <li v-if="details.schedule.length === 0" class="text-sm text-slate-500">Sin cronograma.</li>
         </ul>
 
-        <form v-else class="mt-4 space-y-3" @submit.prevent="saveSection('schedule')">
+        <form v-else class="space-y-3" @submit.prevent="saveSection('schedule')">
           <div
             v-for="(item, index) in draftSchedule"
             :key="index"
@@ -456,45 +492,50 @@ const hasAnyDetails = computed(() => {
           </div>
           <AppAlert v-if="sectionError" variant="error">{{ sectionError }}</AppAlert>
         </form>
+        </div>
       </article>
 
       <!-- Niñas y niños -->
-      <article class="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4">
-        <div class="flex items-start justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <Users class="size-4 text-emerald-700" aria-hidden="true" />
+      <article class="overflow-hidden rounded-2xl border border-amber-300/40 bg-[#fffdf8] shadow-sm">
+        <div class="flex items-start justify-between gap-3 bg-gradient-to-r from-[#0b4a36] via-[#13604a] to-[#7a1f3a] px-4 py-3.5">
+          <div class="flex items-center gap-3">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-amber-100 ring-1 ring-white/20">
+              <Users class="size-4" aria-hidden="true" />
+            </span>
             <div>
-              <h3 class="text-sm font-semibold text-slate-900">Niñas y niños</h3>
-              <p class="text-xs text-slate-500">Solo informativo: no participan en el sorteo.</p>
+              <h3 class="text-sm font-semibold text-white">Niñas y niños</h3>
+              <p class="text-[11px] text-emerald-100/75">Solo informativo: no participan en el sorteo.</p>
             </div>
           </div>
-          <AppButton variant="ghost" size="sm" @click="editing === 'children' ? cancelEdit() : startEdit('children')">
+          <AppButton variant="secondary" size="sm" class="!border-white/20 !bg-white/10 !text-white hover:!bg-white/20" @click="editing === 'children' ? cancelEdit() : startEdit('children')">
             {{ editing === 'children' ? 'Cancelar' : ((details.children.girls.length || details.children.boys.length) ? 'Editar' : 'Agregar') }}
           </AppButton>
         </div>
-
-        <div v-if="editing !== 'children'" class="mt-3 grid gap-3 sm:grid-cols-2 text-sm">
-          <div>
-            <p class="mb-2 text-xs font-semibold uppercase tracking-wider text-pink-700">Niñas</p>
-            <ul class="space-y-1 text-slate-700">
-              <li v-for="(child, index) in details.children.girls" :key="`g-${index}`">
-                {{ child.name }}<span v-if="child.age !== null" class="text-slate-500"> · {{ child.age }} años</span>
+        <div class="p-4">
+        <div v-if="editing !== 'children'" class="grid gap-4 sm:grid-cols-2 text-sm">
+          <div class="rounded-xl border border-pink-200/80 bg-gradient-to-b from-pink-50/80 to-white p-4">
+            <p class="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-pink-700"><span aria-hidden="true" class="text-sm">🎀</span>Niñas</p>
+            <ul class="space-y-2">
+              <li v-for="(child, index) in details.children.girls" :key="`g-${index}`" class="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 shadow-sm ring-1 ring-pink-100">
+                <span class="flex items-center gap-2 font-medium text-slate-800"><span aria-hidden="true" class="h-2 w-2 rounded-full bg-pink-400"></span>{{ child.name }}</span>
+                <span v-if="child.age !== null" class="rounded-full bg-pink-50 px-2 py-0.5 text-xs font-medium text-pink-700 ring-1 ring-pink-200/70">{{ child.age }} años</span>
               </li>
               <li v-if="details.children.girls.length === 0" class="text-slate-500">Sin niñas.</li>
             </ul>
           </div>
-          <div>
-            <p class="mb-2 text-xs font-semibold uppercase tracking-wider text-sky-700">Niños</p>
-            <ul class="space-y-1 text-slate-700">
-              <li v-for="(child, index) in details.children.boys" :key="`b-${index}`">
-                {{ child.name }}<span v-if="child.age !== null" class="text-slate-500"> · {{ child.age }} años</span>
+          <div class="rounded-xl border border-sky-200/80 bg-gradient-to-b from-sky-50/80 to-white p-4">
+            <p class="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-sky-700"><span aria-hidden="true" class="text-sm">⭐</span>Niños</p>
+            <ul class="space-y-2">
+              <li v-for="(child, index) in details.children.boys" :key="`b-${index}`" class="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 shadow-sm ring-1 ring-sky-100">
+                <span class="flex items-center gap-2 font-medium text-slate-800"><span aria-hidden="true" class="h-2 w-2 rounded-full bg-sky-400"></span>{{ child.name }}</span>
+                <span v-if="child.age !== null" class="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700 ring-1 ring-sky-200/70">{{ child.age }} años</span>
               </li>
               <li v-if="details.children.boys.length === 0" class="text-slate-500">Sin niños.</li>
             </ul>
           </div>
         </div>
 
-        <form v-else class="mt-4 space-y-4" @submit.prevent="saveSection('children')">
+        <form v-else class="space-y-4" @submit.prevent="saveSection('children')">
           <div class="grid gap-4 lg:grid-cols-2">
             <div class="rounded-xl border border-pink-200/70 bg-pink-50/30 p-3">
               <p class="mb-3 text-xs font-semibold uppercase tracking-wider text-pink-700">Niñas</p>
@@ -531,24 +572,28 @@ const hasAnyDetails = computed(() => {
           <AppAlert v-if="sectionError" variant="error">{{ sectionError }}</AppAlert>
           <AppButton type="submit" :loading="savingSection === 'children'">Guardar niñas y niños</AppButton>
         </form>
+        </div>
       </article>
 
       <!-- Equipos -->
-      <article class="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4">
-        <div class="flex items-start justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <Shirt class="size-4 text-slate-700" aria-hidden="true" />
+      <article class="overflow-hidden rounded-2xl border border-amber-300/40 bg-[#fffdf8] shadow-sm">
+        <div class="flex items-start justify-between gap-3 bg-gradient-to-r from-[#0f3d2a] via-[#166534] to-[#14532d] px-4 py-3.5">
+          <div class="flex items-center gap-3">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-emerald-100 ring-1 ring-white/20">
+              <Shirt class="size-4" aria-hidden="true" />
+            </span>
             <div>
-              <h3 class="text-sm font-semibold text-slate-900">Equipos de fútbol</h3>
-              <p class="text-xs text-slate-500">Puedes mezclar participantes e infantiles. Solo se guardan nombres.</p>
+              <h3 class="text-sm font-semibold text-white">Equipos de fútbol</h3>
+              <p class="text-[11px] text-emerald-100/75">Puedes mezclar participantes e infantiles. Solo se guardan nombres.</p>
             </div>
           </div>
-          <AppButton variant="ghost" size="sm" @click="editing === 'teams' ? cancelEdit() : startEdit('teams')">
+          <AppButton variant="secondary" size="sm" class="!border-white/20 !bg-white/10 !text-white hover:!bg-white/20" @click="editing === 'teams' ? cancelEdit() : startEdit('teams')">
             {{ editing === 'teams' ? 'Cancelar' : (details.footballTeams.length ? 'Editar' : 'Agregar') }}
           </AppButton>
         </div>
+        <div class="p-4">
 
-        <div v-if="editing !== 'teams'" class="mt-3 grid gap-3 md:grid-cols-2">
+        <div v-if="editing !== 'teams'" class="grid gap-3 md:grid-cols-2">
           <div
             v-for="(team, index) in details.footballTeams"
             :key="`team-${index}`"
@@ -562,7 +607,7 @@ const hasAnyDetails = computed(() => {
           <p v-if="details.footballTeams.length === 0" class="text-sm text-slate-500">Sin equipos.</p>
         </div>
 
-        <form v-else class="mt-4 space-y-4" @submit.prevent="saveSection('teams')">
+        <form v-else class="space-y-4" @submit.prevent="saveSection('teams')">
           <div
             v-for="(team, teamIndex) in draftTeams"
             :key="teamIndex"
@@ -635,7 +680,9 @@ const hasAnyDetails = computed(() => {
           </div>
           <AppAlert v-if="sectionError" variant="error">{{ sectionError }}</AppAlert>
         </form>
+        </div>
       </article>
+    </div>
     </div>
   </section>
 </template>

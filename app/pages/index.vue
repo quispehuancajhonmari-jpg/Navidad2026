@@ -291,30 +291,46 @@ function eventStepIndex(event: ParticipantEventSummary): number {
         <li v-for="event in myEvents" :key="event.id">
           <NuxtLink
             :to="`/event/${event.id}`"
-            class="flex items-center justify-between gap-3 rounded-xl border border-emerald-900/10 bg-gradient-to-br from-emerald-50/70 to-amber-50/40 px-4 py-3 transition hover:border-emerald-300 hover:shadow-sm"
+            class="group relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border border-amber-300/40 bg-gradient-to-br from-[#06281f] via-[#0b4a36] to-[#0e5c3f] px-4 py-4 shadow-md shadow-emerald-950/25 transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-300/70 hover:shadow-lg hover:shadow-emerald-950/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
           >
-            <span class="min-w-0">
-              <span class="block text-sm font-semibold text-slate-900">{{ event.name }}</span>
-              <span class="mt-0.5 block text-xs text-slate-500">{{ event.year }}</span>
-              <span class="mt-2 flex flex-wrap gap-1.5">
+            <span aria-hidden="true" class="candy-stripe absolute inset-x-0 top-0 h-1.5 opacity-90" />
+            <Snowflake
+              aria-hidden="true"
+              class="spin-slow pointer-events-none absolute -right-3 -top-3 size-20 text-white/[0.07]"
+            />
+            <TreePine
+              aria-hidden="true"
+              class="pointer-events-none absolute -bottom-2 right-10 size-16 text-emerald-200/[0.07]"
+            />
+            <span class="relative z-10 min-w-0">
+              <span class="flex items-center gap-2">
+                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 text-amber-300 ring-1 ring-white/15">
+                  <Gift class="size-4" aria-hidden="true" />
+                </span>
+                <span class="block truncate text-base font-bold tracking-tight text-white">{{ event.name }}</span>
+              </span>
+              <span class="mt-1.5 block text-xs font-medium text-emerald-100/70">{{ event.year }}</span>
+              <span class="mt-2.5 flex flex-wrap gap-1.5">
                 <StatusBadge kind="event" :value="event.status" />
                 <StatusBadge kind="phase" :value="event.phase" />
               </span>
-              <span class="mt-2.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-                <span :class="eventStepIndex(event) >= 1 ? 'text-emerald-700 font-semibold' : ''">
+              <span class="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-emerald-100/65">
+                <span :class="eventStepIndex(event) >= 1 ? 'font-semibold text-emerald-100' : ''">
                   1. Inscrito
                 </span>
-                <span aria-hidden="true">→</span>
-                <span :class="eventStepIndex(event) >= 2 ? 'text-emerald-700 font-semibold' : ''">
+                <span aria-hidden="true" class="text-amber-300/70">?</span>
+                <span :class="eventStepIndex(event) >= 2 ? 'font-semibold text-emerald-100' : ''">
                   2. Sorteo listo
                 </span>
-                <span aria-hidden="true">→</span>
-                <span :class="eventStepIndex(event) >= 3 ? 'text-amber-700 font-semibold' : ''">
-                  3. ¡Revelado!
+                <span aria-hidden="true" class="text-amber-300/70">?</span>
+                <span :class="eventStepIndex(event) >= 3 ? 'font-semibold text-amber-300' : ''">
+                  3. ?Revelado!
                 </span>
               </span>
             </span>
-            <ArrowRight class="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+            <span class="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-400/15 text-amber-300 ring-1 ring-amber-300/30 transition group-hover:bg-amber-400/25">
+              <ArrowRight class="size-4 transition group-hover:translate-x-0.5" aria-hidden="true" />
+            </span>
           </NuxtLink>
         </li>
       </ul>
